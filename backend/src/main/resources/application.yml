@@ -1,0 +1,32 @@
+# ================== LOGS SETTINGS ===================== #
+logging:
+  charset:
+    console: UTF-8
+
+# ================== SPRING SETTINGS ===================== #
+spring:
+  application:
+    name: api
+
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:prod}
+
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+
+
+# ===================== SWAGGER CONFIGURATION ===================== #
+
+
+# ================== SECURITY SETTINGS ===================== #
+jwt:
+  secret: ${SECRET_STRING}
+
+
+# ===================== APP CONFIGURATION ===================== #
+app:

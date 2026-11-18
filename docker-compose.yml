@@ -1,0 +1,162 @@
+networks:
+  request2w1n-network-dev:
+    driver: bridge
+
+volumes:
+  backend-maven-cache:
+
+  pgadmin-data:
+  frontend_node_modules:
+  admin_node_modules:
+
+  db_data_dev:
+
+
+
+services:
+  # * _______________________ NGINX _______________________
+  nginx-dev:
+    container_name: request2w1n_nginx_dev
+    image: nginx:stable-alpine
+
+    environment:
+      - NGINX_MODE=development
+
+    volumes:
+      - './nginx/nginx.conf:/etc/nginx/nginx.conf'
+
+    networks:
+      - request2w1n-network-dev
+
+    ports:
+      - "80:80"
+
+
+  # * _____________________ ###### _________________________
+
+
+
+  # * _______________________ DATABASE POSTGRESQL _______________________
+  db-dev:
+    container_name: request2w1n_db
+    hostname: request2w1n_db
+
+    image: postgres:18-alpine
+
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+
+    volumes:
+      - db_data_dev:/var/lib/postgresql
+
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+    networks:
+      - request2w1n-network-dev
+
+    ports:
+      - "5433:5432"
+  # * _____________________ ###### _________________________
+
+
+
+  # * _______________________ BACK _______________________
+  backend-dev:
+    container_name: request2w1n_backend_dev
+    hostname: request2w1n_backend
+
+    image: eclipse-temurin:21-jdk-jammy
+    working_dir: /app
+
+    volumes:
+      - ./backend:/app
+      - backend-maven-cache:/root/.m2
+
+    env_file:
+      - .env
+
+    environment:
+      DATABASE_HOST: jdbc:postgresql://request2w1n_db:5432/${DATABASE_NAME}
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_DEVTOOLS_RESTART_ENABLED: true
+      MAVEN_CONFIG: /root/.m2
+
+    networks:
+      - request2w1n-network-dev
+
+    ports:
+      - "8080:8080"
+      - "5005:5005"
+
+    depends_on:
+      - db-dev
+
+    command: >
+      ./mvnw spring-boot:run
+      -Dmaven.repo.local=/root/.m2/repository
+      -Dspring-boot.run.jvmArguments="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
+
+
+
+
+  # * _____________________ ###### _________________________
+
+
+
+  # * _______________________ FRONT _______________________
+  # frontend-dev:
+  #   container_name: request2w1n_frontend_dev
+  #   hostname: request2w1n_frontend
+
+  #   environment:
+  #     NODE_ENV: development
+  #     VITE_WS_HOST: 0.0.0.0
+  #     CHOKIDAR_USEPOLLING: true
+  #     WATCHPACK_POLLING: true
+
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #     target: development
+
+  #   volumes:
+  #     - ./frontend:/app
+  #     - frontend_node_modules:/app/node_modules
+
+  #   networks:
+  #     - request2w1n-network-dev
+
+  #   ports:
+  #     - "5173:5173"
+
+  # * _____________________ ###### _________________________
+
+
+
+  # * _______________________ UTILS _______________________
+  adminer:
+    container_name: request2w1n_adminer
+    image: adminer:latest
+    restart: unless-stopped
+    profiles:
+      - debug
+
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+      ADMINER_PLUGINS: tables-filter dump-json
+
+    depends_on:
+      - db
+
+    networks:
+      - request2w1n-network-dev
+
+    ports:
+      - 8000:8080
+   # * _____________________ ###### _________________________

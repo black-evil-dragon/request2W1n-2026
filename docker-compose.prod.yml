@@ -1,0 +1,111 @@
+networks:
+  request2w1n-network:
+    driver: bridge
+
+
+volumes:
+  db_data:
+
+
+
+
+services:
+  # * _______________________ NGINX _______________________
+  nginx:
+    container_name: request2w1n_nginx
+
+    image: nginx:stable-alpine
+
+    environment:
+      - NGINX_MODE=production
+
+    volumes:
+      - './nginx/nginx.conf:/etc/nginx/nginx.conf'
+
+    networks:
+      - request2w1n-network
+
+    depends_on:
+      - frontend
+      - backend
+
+  # * _____________________ ###### _________________________
+
+
+
+  # * _______________________ DATABASE POSTGRESQL _______________________
+  db:
+    container_name: request2w1n_db
+    hostname: request2w1n_db
+
+    image: postgres:18-alpine
+
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+
+    volumes:
+      - db_data:/var/lib/postgresql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER} -d ${DATABASE_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+    networks:
+      - request2w1n-network
+  # * _____________________ ###### _________________________
+
+
+
+  # * _______________________ BACK _______________________
+  backend:
+    container_name: request2w1n_backend
+    hostname: request2w1n_backend
+
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    env_file:
+      - .env
+
+    environment:
+      DATABASE_HOST: jdbc:postgresql://request2w1n_db:5432/${DATABASE_NAME}
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DEVTOOLS_RESTART_ENABLED: false
+
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - request2w1n-network
+
+    expose: ["8080"]
+  # * _____________________ ###### _________________________
+
+
+
+  # * _______________________ FRONT _______________________
+  # frontend:
+  #   container_name: request2w1n_frontend
+  #   hostname: request2w1n_frontend
+
+  #   environment:
+  #     NODE_ENV: production
+
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #     target: production
+
+  #   networks:
+  #     - request2w1n-network
+
+  #   expose: ["3000"]
+
+  # * _____________________ ###### _________________________
