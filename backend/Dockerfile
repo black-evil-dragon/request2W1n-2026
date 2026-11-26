@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw clean package -DskipTests
 FROM eclipse-temurin:21-jre-jammy AS extractor
 
 WORKDIR /app
-COPY --from=builder /app/target/api-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=builder /app/target/core-0.0.1-SNAPSHOT.jar app.jar
 
 RUN java -Djarmode=layertools -jar app.jar extract
 
