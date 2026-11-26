@@ -29,6 +29,8 @@ services:
       - frontend
       - backend
 
+    ports:
+      - "80:80"
   # * _____________________ ###### _________________________
 
 
@@ -91,21 +93,20 @@ services:
 
 
   # * _______________________ FRONT _______________________
-  # frontend:
-  #   container_name: request2w1n_frontend
-  #   hostname: request2w1n_frontend
+  frontend:
+    container_name: request2w1n_frontend
+    hostname: request2w1n_frontend
 
-  #   environment:
-  #     NODE_ENV: production
+    environment:
+      NODE_ENV: production
 
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #     target: production
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production
 
-  #   networks:
-  #     - request2w1n-network
+    networks:
+      - request2w1n-network
 
-  #   expose: ["3000"]
-
+    expose: ["3000"]
   # * _____________________ ###### _________________________

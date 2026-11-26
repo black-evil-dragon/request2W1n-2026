@@ -23,15 +23,13 @@ services:
       - NGINX_MODE=development
 
     volumes:
-      - './nginx/nginx.conf:/etc/nginx/nginx.conf'
+      - './nginx/nginx.dev.conf:/etc/nginx/nginx.conf'
 
     networks:
       - request2w1n-network-dev
 
     ports:
       - "80:80"
-
-
   # * _____________________ ###### _________________________
 
 
@@ -101,40 +99,35 @@ services:
       ./mvnw spring-boot:run
       -Dmaven.repo.local=/root/.m2/repository
       -Dspring-boot.run.jvmArguments="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
-
-
-
-
   # * _____________________ ###### _________________________
 
 
 
   # * _______________________ FRONT _______________________
-  # frontend-dev:
-  #   container_name: request2w1n_frontend_dev
-  #   hostname: request2w1n_frontend
+  frontend-dev:
+    container_name: request2w1n_frontend_dev
+    hostname: request2w1n_frontend
 
-  #   environment:
-  #     NODE_ENV: development
-  #     VITE_WS_HOST: 0.0.0.0
-  #     CHOKIDAR_USEPOLLING: true
-  #     WATCHPACK_POLLING: true
+    environment:
+      NODE_ENV: development
+      VITE_WS_HOST: 0.0.0.0
+      CHOKIDAR_USEPOLLING: true
+      WATCHPACK_POLLING: true
 
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #     target: development
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: development
 
-  #   volumes:
-  #     - ./frontend:/app
-  #     - frontend_node_modules:/app/node_modules
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
 
-  #   networks:
-  #     - request2w1n-network-dev
+    networks:
+      - request2w1n-network-dev
 
-  #   ports:
-  #     - "5173:5173"
-
+    ports:
+      - "5173:5173"
   # * _____________________ ###### _________________________
 
 
