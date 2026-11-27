@@ -1,0 +1,32 @@
+info:
+  name: 01 - Create Local Game
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/api/games"
+  body:
+    type: json
+    data: |-
+      {
+        "size": 5,
+        "mode": "LOCAL"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const data = typeof res.body === 'string' ? JSON.parse(res.body) : res.body;
+        if (res.status === 201 && data && data.id) {
+          bru.setGlobalEnvVar("gameId", String(data.id));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

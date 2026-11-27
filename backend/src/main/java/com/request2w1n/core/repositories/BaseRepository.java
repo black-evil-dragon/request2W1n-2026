@@ -1,4 +1,4 @@
-package com.request2w1n.core.repositorues;
+package com.request2w1n.core.repositories;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;

@@ -1,0 +1,16 @@
+opencollection: 1.0.0
+
+info:
+  name: games
+
+request:
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git

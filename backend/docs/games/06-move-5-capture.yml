@@ -1,0 +1,35 @@
+info:
+  name: 06 - Move 5 (Capture Triangle)
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/games/{{gameId}}/move"
+  body:
+    type: json
+    data: |-
+      {
+        "x": 1,
+        "y": 2,
+        "boundary": [
+          { "x": 1, "y": 1 },
+          { "x": 2, "y": 1 },
+          { "x": 1, "y": 2 }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: baseUrl
+      value: http://localhost:8080
+    - name: gameId
+      value: "3"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

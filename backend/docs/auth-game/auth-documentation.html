@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>auth - API Documentation</title>
+    <style>
+        body { margin: 0; padding: 0; }
+        #opencollection-container { width: 100vw; height: 100vh; }
+    </style>
+    <link rel="stylesheet" href="https://cdn.opencollection.com/docs.css">
+    <script src="https://cdn.opencollection.com/docs.js"></script>
+</head>
+<body>
+    <div id="opencollection-container"></div>
+    <script>
+        const collectionData = "opencollection: 1.0.0\ninfo:\n  name: auth\nconfig:\n  proxy:\n    inherit: true\n    config:\n      protocol: http\n      hostname: ''\n      port: ''\n      auth:\n        username: ''\n        password: ''\n      bypassProxy: ''\nitems:\n  - info:\n      name: Refresh\n      type: http\n      seq: 4\n    http:\n      method: POST\n      url: localhost/api/auth/refresh\n      body:\n        type: json\n        data: ''\n    settings:\n      encodeUrl: true\n      timeout: 0\n      followRedirects: true\n      maxRedirects: 5\n  - info:\n      name: Sign-in\n      type: http\n      seq: 2\n    http:\n      method: POST\n      url: localhost/api/auth/signin\n      body:\n        type: json\n        data: \"{\\r\\n    \\\"email\\\": \\\"black.evil.dragon425@gmail.com\\\",\\r\\n    \\\"password\\\": \\\"12341234\\\",\\r\\n    \\\"role\\\": \\\"student\\\"\\r\\n}\"\n    settings:\n      encodeUrl: true\n      timeout: 0\n      followRedirects: true\n      maxRedirects: 5\n  - info:\n      name: Sign-Out\n      type: http\n      seq: 5\n    http:\n      method: POST\n      url: localhost/api/auth/signout\n      auth: inherit\n    settings:\n      encodeUrl: true\n      timeout: 0\n      followRedirects: true\n      maxRedirects: 5\n  - info:\n      name: Sing-up\n      type: http\n      seq: 1\n    http:\n      method: POST\n      url: localhost:8080/api/auth/signup\n      body:\n        type: json\n        data: \"{\\r\\n    \\\"role\\\": \\\"student\\\",\\r\\n    \\\"firstName\\\": \\\"\u0421\u0435\u043C\u0451\u043D\\\",\\r\\n    \\\"lastName\\\": \\\"\u0413\u043E\u043B\u0433\u0430\u043D\\\",\\r\\n    \\\"email\\\": \\\"blackevildragon@mail.ru\\\",\\r\\n    \\\"password\\\": \\\"12341234\\\"\\r\\n}\"\n    settings:\n      encodeUrl: true\n      timeout: 0\n      followRedirects: true\n      maxRedirects: 5\n  - info:\n      name: Verify\n      type: http\n      seq: 3\n    http:\n      method: POST\n      url: localhost/api/auth/verify\n      body:\n        type: json\n        data: ''\n      auth:\n        type: bearer\n        token: eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiIxIiwidHlwZSI6IkFDQ0VTUyIsImlwIjoiMTcyLjIxLjAuNSIsImlhdCI6MTc3MjYxNTU3NSwiZXhwIjoxNzcyNjE2NDc1LCJlbWFpbCI6ImJsYWNrLmV2aWwuZHJhZ29uNDI1QGdtYWlsLmNvbSIsInJvbGUiOiJTVFVERU5UIn0.I6oj5PMl0j7yN0HQj5iwYj7GeCUC6s8ccMvyrwb7riDSy2mj8s1mTA0T0f9345erLqYWOy3tlk68FMZM44K3Eg\n    settings:\n      encodeUrl: true\n      timeout: 0\n      followRedirects: true\n      maxRedirects: 5\nbundled: true\nextensions:\n  bruno:\n    ignore:\n      - node_modules\n      - .git\n    exportedAt: '2026-03-10T20:19:16.472Z'\n    exportedUsing: Bruno/3.1.4\n";
+        new window.OpenCollection({
+            target: document.getElementById('opencollection-container'),
+            opencollection: collectionData,
+            theme: 'light'
+        });
+    </script>
+</body>
+</html>

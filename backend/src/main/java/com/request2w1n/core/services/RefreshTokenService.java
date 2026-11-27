@@ -8,7 +8,7 @@ import com.request2w1n.core.mappers.UserMapper;
 import com.request2w1n.core.models.RefreshToken;
 import com.request2w1n.core.models.User;
 import com.request2w1n.core.models.enums.RoleType;
-import com.request2w1n.core.repositorues.RefreshTokenRepository;
+import com.request2w1n.core.repositories.RefreshTokenRepository;
 import com.request2w1n.core.utils.JWTUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

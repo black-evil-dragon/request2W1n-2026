@@ -1,4 +1,4 @@
-package com.request2w1n.core.repositorues;
+package com.request2w1n.core.repositories;
 
 import com.request2w1n.core.models.User;
 import org.springframework.stereotype.Repository;
