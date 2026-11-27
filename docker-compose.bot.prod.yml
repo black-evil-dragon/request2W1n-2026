@@ -1,0 +1,18 @@
+# docker compose -f docker-compose.prod.yml -f docker-compose.bot.prod.yml up --build -d
+services:
+  bot:
+    build:
+      context: ./bot-service
+    environment:
+      BOT_BIND: 0.0.0.0
+    restart: unless-stopped
+    expose: ["8091"]
+    networks:
+      - request2w1n-network
+
+  backend:
+    environment:
+      APP_BOT_URL: http://bot:8091
+    depends_on:
+      bot:
+        condition: service_started

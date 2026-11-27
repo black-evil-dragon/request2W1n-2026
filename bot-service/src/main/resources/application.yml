@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: request2w1n-bot
+server:
+  port: ${BOT_PORT:8091}
+  address: ${BOT_BIND:127.0.0.1}
+  tomcat:
+    max-http-form-post-size: 128KB
+    threads:
+      max: 4
+      min-spare: 1
