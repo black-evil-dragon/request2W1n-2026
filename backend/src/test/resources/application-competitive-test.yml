@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: ${COMPETITIVE_TEST_DB_URL:jdbc:h2:mem:competitive;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}
+    username: ${COMPETITIVE_TEST_DB_USER:sa}
+    password: ${COMPETITIVE_TEST_DB_PASSWORD:}
+    driver-class-name: ${COMPETITIVE_TEST_DB_DRIVER:org.h2.Driver}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+app:
+  ranked:
+    tick-ms: 86400000
+  security:
+    cookie:
+      secure: false
+      same-site: Lax
+jwt:
+  secret: competitive-test-key-only-at-least-32-characters
+logging:
+  level:
+    root: WARN
