@@ -1,0 +1,30 @@
+info:
+  name: 06 - Online Move 2 (Second Mover)
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{base_url}}/api/games/{{onlineGameId}}/move"
+  body:
+    type: json
+    data: |-
+      {
+        "x": 3,
+        "y": 3
+      }
+  auth:
+    type: bearer
+    token: "{{turn2_token}}"
+
+runtime:
+  variables:
+    - name: onlineGameId
+      value: "4"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

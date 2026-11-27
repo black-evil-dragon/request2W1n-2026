@@ -10,10 +10,6 @@ import java.util.List;
 /**
  * Проверка новой стены-многоугольника и определение поглощённых территорий.
  * <p>
- * <b>Заглушка для Части 1.</b> Реальный геометрический алгоритм пишет другой разработчик:
- * его нужно вставить только в {@link #validateAndCapture}, не меняя сигнатуру, {@link Result}
- * и вызовы из {@link GameService}.
- * <p>
  * Сейчас проверяется только минимум: вершина внутри поля, есть точка, граница не вырождена.
  */
 @Service
@@ -32,15 +28,18 @@ public class PolygonValidationService {
         List<BoardState.Coords> boundary,
         PlayerColor owner
     ) {
-        if (boundary != null && boundary.size() > 1 && boundary.getFirst().equals(boundary.get(boundary.size() - 1))) {
-            boundary = boundary.subList(0, boundary.size() - 1);
-        }
-
-        if (boundary == null || boundary.size() < 3) {
+        if (boundary == null) {
             return Result.invalid("В границе должно быть не менее трёх точек");
         }
 
-        for (BoardState.Coords coords : boundary) {
+        // Фронт присылает контур замкнутым (последняя вершина = первой)
+        List<BoardState.Coords> outline = closeOutline(boundary);
+
+        if (outline.size() < 3) {
+            return Result.invalid("В границе должно быть не менее трёх точек");
+        }
+
+        for (BoardState.Coords coords : outline) {
             if (coords.x() < 0 || coords.y() < 0 || coords.x() > size || coords.y() > size) {
                 return Result.invalid("Точка (" + coords.x() + ", " + coords.y() + ") вне поля");
             }
@@ -53,20 +52,20 @@ public class PolygonValidationService {
             }
         }
 
-        // fixme это костыль временный, убрать когда появится решение по 1 пункту
-        for (int i = 0; i < boundary.size(); i++) {
-            BoardState.Coords a = boundary.get(i);
-            BoardState.Coords b = boundary.get((i + 1) % boundary.size());
-            int dx = Math.abs(a.x() - b.x());
-            int dy = Math.abs(a.y() - b.y());
-            if (dx > 1 || dy > 1 || (dx == 0 && dy == 0)) {
-                return Result.invalid("Not neighbors");
-            }
-        }
-
         // * TODO (Часть 1): соседство, самопересечения, вложенность, дубликаты,
         // *  подсчёт поглощённых территорий. Пока — всё валидно и ничего не поглощено
-        return Result.valid(List.of());
+        return Result.valid(outline, List.of());
+    }
+
+    /**
+     * Если первая и последняя вершины совпадают — отрезает последнюю.
+     * Возвращает независимый список: исходный {@code boundary} не меняется.
+     */
+    private List<BoardState.Coords> closeOutline(List<BoardState.Coords> boundary) {
+        if (boundary.size() > 3 && boundary.getFirst().equals(boundary.getLast())) {
+            return List.copyOf(boundary.subList(0, boundary.size() - 1));
+        }
+        return boundary;
     }
 
     private BoardState.Point findPoint(List<BoardState.Point> points, BoardState.Coords coords) {
@@ -85,16 +84,21 @@ public class PolygonValidationService {
      */
     public record Result(
         boolean valid,
+        List<BoardState.Coords> boundary,
         List<Integer> capturedWalls,
         String error
     ) {
 
-        public static Result valid(List<Integer> capturedWalls) {
-            return new Result(true, capturedWalls == null ? List.of() : capturedWalls, null);
+        public static Result valid(List<BoardState.Coords> boundary, List<Integer> capturedWalls) {
+            return new Result(
+                true,
+                boundary == null ? List.of() : boundary,
+                capturedWalls == null ? List.of() : capturedWalls,
+                null
+            );
         }
-
         public static Result invalid(String error) {
-            return new Result(false, new ArrayList<>(), error);
+            return new Result(false, List.of(), new ArrayList<>(), error);
         }
     }
 }

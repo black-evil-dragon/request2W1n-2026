@@ -31,6 +31,11 @@ public class Game {
     @SequenceGenerator(name = "game_seq", sequenceName = "game_id_seq", allocationSize = 1)
     private Long id;
 
+    // На случай, если два игрока сходят одновременно
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     @Column(name = "size", nullable = false)
     private int size;
 

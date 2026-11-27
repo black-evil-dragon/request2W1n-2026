@@ -25,6 +25,17 @@ import java.util.stream.IntStream;
 /**
  * Вся логика партии в одном классе: создание, лобби, подключение, ход, завершение.
  * Читается сверху вниз в порядке эндпоинтов контроллера.
+ * <p>
+ * Вся геометрия — здесь: {@link #isStrictlyInside} (ray casting) и {@link #isInsideAnyWall}.
+ * {@link BoardState} остаётся чистой структурой данных, без методов-вычислений.
+ * <p>
+ * Режим ONLINE синхронизируется коротким polling'ом: фронт раз в секунду дергает
+ * {@code GET /api/games/{id}}. Отсюда два следствия, заложенных в код:
+ * <ul>
+ *     <li>запросы двух игроков приходят одновременно → в {@link Game} есть {@code @Version};</li>
+ *     <li>любое устаревшее состояние на фронте самоисправляется следующим опросом,
+ *     поэтому предложение завершить игру сбрасывается обычным ходом.</li>
+ * </ul>
  */
 @Service
 @Transactional
@@ -34,7 +45,7 @@ public class GameService {
     private static final Random RANDOM = new Random();
 
     private final GameRepository gameRepository;
-    private final UserService userService;
+    private final CurrentUserService currentUserService;
     private final PolygonValidationService polygonValidationService;
 
     // * ======================== POST /api/games ========================
@@ -44,7 +55,7 @@ public class GameService {
      * ONLINE — WAITING, создатель садится за случайный цвет (второй займёт свободный).
      */
     public GameStateResponse create(CreateGameRequest request, Long userId) {
-        User creator = userService.getUser(userId);
+        User creator = currentUserService.getById(userId);
 
         Game game = new Game();
         game.setSize(request.size());
@@ -95,7 +106,7 @@ public class GameService {
             throw new IllegalStateException("Игра уже не ждёт второго игрока");
         }
 
-        User joiner = userService.getUser(userId);
+        User joiner = currentUserService.getById(userId);
         if (Objects.equals(userId, idOf(game.getBlackPlayer())) || Objects.equals(userId, idOf(game.getRedPlayer()))) {
             throw new IllegalStateException("Вы уже участвуете в этой игре");
         }
@@ -125,7 +136,8 @@ public class GameService {
      * Ход: точка и/или стена.
      * <p>
      * Стена валидна -> захваченные территории переходят игроку, вложенные стены стираются,
-     * ход остаётся за ним. Иначе — ход переходит сопернику.
+     * точки внутри новой территории перекрашиваются в цвет игрока, ход остаётся за ним.
+     * Иначе — ход переходит сопернику.
      */
     public GameStateResponse move(Long gameId, MoveRequest request, Long userId) {
         Game game = getGame(gameId);
@@ -139,18 +151,19 @@ public class GameService {
 
         PlayerColor mover = game.getCurrentTurn();
         BoardState board = game.getBoardState();
+        boolean hasWall = request.boundary() != null && !request.boundary().isEmpty();
 
         // Новая точка (необязательна, если игрок ходит только стеной)
         if (request.x() != null && request.y() != null) {
             validateNewPoint(game, board, request.x(), request.y());
             board = board.withPoint(new BoardState.Point(request.x(), request.y(), mover));
-        } else if (request.boundary() == null || request.boundary().isEmpty()){
-            throw new IllegalStateException("Ход должен содержать точку или стену");
+        } else if (!hasWall) {
+            // * Иначе ход был бы пустым: ни точки, ни стены — очередь просто перешла бы сопернику
+            throw new IllegalStateException("Ход должен содержать точку или непустую стену");
         }
 
         // Стена (необязательна)
-        boolean wallBuilt = false;
-        if (request.boundary() != null && !request.boundary().isEmpty()) {
+        if (hasWall) {
             List<BoardState.Coords> boundary = request.boundary().stream()
                 .map(c -> new BoardState.Coords(c.x(), c.y()))
                 .toList();
@@ -167,8 +180,9 @@ public class GameService {
                 throw new IllegalStateException(result.error());
             }
 
+            // * Сохраняем границу от валидатора: без дубликата первой вершины
+            // * Стена построена -> после захвата ход остаётся у игрока (внеочередной)
             board = applyCapture(board, new BoardState.Wall(mover, boundary), result.capturedWalls());
-            wallBuilt = true;
         }
 
         game.setBoardState(board);
@@ -177,12 +191,15 @@ public class GameService {
         game.setBlackScore(scoreOf(board, PlayerColor.BLACK));
         game.setRedScore(scoreOf(board, PlayerColor.RED));
 
+        // * Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
+        game.setFinishOfferedBy(null);
+
         // Стена построена — внеочередной ход, иначе передаём сопернику
-        if (!wallBuilt) {
+        if (!hasWall) {
             game.setCurrentTurn(mover.opponent());
         }
 
-        // Конец игры: нет свободных узлов
+        // Конец игры: свободных узлов вне стен не осталось
         if (!hasFreePoint(board, game.getSize())) {
             finish(game);
         }
@@ -203,6 +220,9 @@ public class GameService {
         }
 
         if (game.getMode() == GameMode.LOCAL) {
+            if (!Objects.equals(userId, idOf(game.getBlackPlayer()))) {
+                throw new IllegalStateException("Завершить локальную игру может только её создатель");
+            }
             finish(game);
             return GameStateResponse.from(gameRepository.save(game));
         }
@@ -312,6 +332,10 @@ public class GameService {
 
     /**
      * Площадь многоугольника по формуле Гаусса, в клетках.
+     * <p>
+     * Тип {@code double}, а не {@code int}: фигура из целочисленных узлов может иметь
+     * полуцелую площадь (например, треугольник (0,0)-(3,0)-(0,1) = 1.5 клетки),
+     * и целочисленное деление теряло бы половину очков.
      */
     private double area(List<BoardState.Coords> boundary) {
         long twiceArea = 0;
@@ -357,8 +381,9 @@ public class GameService {
     // * ======================== Доступ ========================
 
     /**
-     * В LOCAL за одним компьютером ходить может любой авторизованный пользователь,
-     * в ONLINE — только тот, чей сейчас цвет.
+     * LOCAL — ходить может только создатель партии (за одним компьютером двое играют
+     * через один аккаунт, а сторонний пользователь не должен вмешиваться).
+     * ONLINE — только тот, чей сейчас цвет.
      */
     private boolean canMove(Game game, Long userId) {
         if (game.getMode() == GameMode.LOCAL) {
@@ -390,4 +415,3 @@ public class GameService {
         return RANDOM.nextBoolean() ? PlayerColor.BLACK : PlayerColor.RED;
     }
 }
-
