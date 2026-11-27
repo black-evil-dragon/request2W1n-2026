@@ -1,5 +1,5 @@
 import { useCurrentUser } from '@entities/user/model/useCurrentUser'
-import { PageResult } from '@shared/ui/PageResult';
+import { PlayerRating } from '@widgets/player-rating'
 
 export function ProfilePage() {
     const { user } = useCurrentUser()
@@ -22,6 +22,8 @@ export function ProfilePage() {
                 <Row label="Email" value={user.email} />
                 <Row label="Имя" value={user.name} />
             </div>
+
+            <PlayerRating />
         </div>
     )
 }

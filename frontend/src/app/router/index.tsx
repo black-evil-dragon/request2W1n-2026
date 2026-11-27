@@ -1,3 +1,5 @@
+import { RankedPage } from '@pages/ranked';
+import { RankedSearchProvider } from '@features/ranked-search';
 import { ROLES } from "@entities/user/model/types";
 import { ProtectedRoute } from "@features/auth-guard/ui/ProtectedRoute";
 import { ForbiddenPage } from "@pages/forbidden/ui/ForbiddenPage";
@@ -15,9 +17,10 @@ export function Router() {
                 <Route path={ROUTES.LOGIN} element={<LoginPage />} />
 
                 <Route element={<ProtectedRoute />}>
-                    <Route element={<AppLayout />}>
+                    <Route element={<RankedSearchProvider><AppLayout /></RankedSearchProvider>}>
                         <Route index element={<Navigate to={ROUTES.PROFILE} replace />} />
                         <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
+                        <Route path={ROUTES.RANKED} element={<RankedPage />} />
                         <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
 
                         <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.MANAGER]} />}>

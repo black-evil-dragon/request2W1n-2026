@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useDispatch } from 'react-redux'
 import { API } from '@shared/api'
+import { clearCompetitiveSession } from '@shared/api/authenticatedQuery'
 import { useCurrentUser } from '@entities/user/model/useCurrentUser'
 import { ROUTES } from '@shared/config/routes'
 import { cn } from '@shared/lib/cn'
@@ -12,6 +13,7 @@ export function AppLayout() {
     const { user } = useCurrentUser()
 
     const handleLogout = () => {
+        clearCompetitiveSession()
         dispatch(API.util.resetApiState())
         navigate(ROUTES.LOGIN, { replace: true })
     }
@@ -31,6 +33,16 @@ export function AppLayout() {
                     }
                 >
                     Профиль
+                </NavLink>
+
+                <NavLink
+                    to={ROUTES.RANKED}
+                    className={({ isActive }) => cn(
+                        'px-3 py-2 rounded-md text-sm transition-colors',
+                        isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100',
+                    )}
+                >
+                    Рейтинговая игра
                 </NavLink>
 
                 {hasRole(user, [ROLES.ADMIN, ROLES.MANAGER]) && (
