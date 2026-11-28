@@ -74,14 +74,20 @@ public class AccessTokenFilter extends OncePerRequestFilter {
 
             // Токена нет — пропускаем дальше, решение примет SecurityConfig
             if (token == null) {
-                chain.doFilter(request, response);
-                return;
+                String paramToken = request.getParameter("token");
+                if (paramToken != null && !paramToken.isBlank()) {
+                    token = paramToken;
+                }
             }
 
             String roleStr;
             Long userId;
 
             try {
+                if (token == null || token.isBlank()) {
+                    chain.doFilter(request, response);
+                    return;
+                }
                 roleStr = jwtUtil.getRoleFromToken(token);
                 userId = jwtUtil.getUserIdFromToken(token);
             } catch (ExpiredJwtException error) {
