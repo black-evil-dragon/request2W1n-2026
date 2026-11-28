@@ -12,8 +12,7 @@ import { BotDifficultySelect } from '@entities/game/ui/BotDifficultySelect'
 import type { BotDifficulty, BotTurn, Game } from '@entities/game/model/types'
 import { GameSidebarCard, GameStatisticsCard, GameStep } from '@entities/game'
 
-
-
+const BOT_HIGHLIGHT_MS = 900
 
 const GameContent = ({ game }: { game: Game }) => {
     const navigate = useNavigate()
@@ -42,6 +41,14 @@ const GameContent = ({ game }: { game: Game }) => {
         return () => window.clearTimeout(timer)
     }, [botTurn, id, version, playBot, difficultyChanging, failedVersion])
 
+    useEffect(() => {
+        if (!botResult || botResult.game.version !== version ||
+            botResult.move.x == null || botResult.move.y == null) return
+
+        const timer = window.setTimeout(() => setBotResult(null), BOT_HIGHLIGHT_MS)
+        return () => window.clearTimeout(timer)
+    }, [botResult, version])
+
     const handleDifficulty = async (difficulty: BotDifficulty) => {
         try {
             await changeDifficulty({ id, difficulty }).unwrap()
@@ -62,8 +69,8 @@ const GameContent = ({ game }: { game: Game }) => {
         }
     }
 
-    return (<div className="mx-auto flex max-w-6xl flex-col gap-6 lg:flex-row">
-        <div className="flex-1 flex justify-center">
+    return (<div className="mx-auto flex max-w-6xl flex-col items-start gap-6 lg:flex-row">
+        <div className="flex w-full min-w-0 flex-1 items-start justify-center lg:w-auto">
             <Board
                 game={game}
                 disabled={!isMyTurn}
@@ -83,16 +90,20 @@ const GameContent = ({ game }: { game: Game }) => {
             {game.mode === 'BOT' && game.botDifficulty && <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <BotDifficultySelect value={game.botDifficulty} onChange={handleDifficulty}
                     disabled={status !== 'IN_PROGRESS' || difficultyChanging || game.blackPlayerId !== Number(user?.id)} />
-                {botTurn && <p aria-live="polite" className="mt-2 text-sm text-slate-600">{botPlaying ? 'Компьютер думает…' : 'Ход компьютера'}</p>}
-                {botTurn && failedVersion === version && <button onClick={() => setFailedVersion(null)}
-                    className="mt-2 text-sm text-blue-700 underline">Повторить ход компьютера</button>}
+                <div aria-live="polite" className="mt-2 min-h-5 text-sm text-slate-600">
+                    {botTurn && (failedVersion === version
+                        ? <button onClick={() => setFailedVersion(null)} className="text-blue-700 underline">
+                            Повторить ход компьютера
+                        </button>
+                        : botPlaying ? 'Компьютер думает…' : 'Ход компьютера')}
+                </div>
             </div>}
 
             {status !== 'WAITING' && <GameStep game={game} isMyTurn={isMyTurn} myColor={myColor} />}
 
             {status !== 'WAITING' && <GameStatisticsCard game={game} />}
 
-            {isMyTurn && <p className="text-sm text-slate-600">
+            {status === 'IN_PROGRESS' && <p className="text-sm text-slate-600">
                 Нажмите на свободный узел, затем повторите нажатие, чтобы поставить точку. Для стены обойдите свои точки и вернитесь к началу.
             </p>}
 

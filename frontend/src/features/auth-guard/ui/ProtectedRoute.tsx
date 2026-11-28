@@ -11,12 +11,12 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ roles, children }: ProtectedRouteProps) {
     const location = useLocation()
-    const { user, isLoading, isAuthenticated } = useCurrentUser()
+    const { user, isLoading } = useCurrentUser()
 
-    if (!isAuthenticated) {
+    if (!user && isLoading) return <div className="p-8 text-slate-500">Загрузка...</div>
+    if (!user) {
         return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />
     }
-    if (isLoading) return <div className="p-8 text-slate-500">Загрузка...</div>
     if (!hasRole(user, roles)) return <Navigate to={ROUTES.FORBIDDEN} replace />
 
     return <>{children ?? <Outlet />}</>

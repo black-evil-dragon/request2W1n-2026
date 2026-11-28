@@ -1,8 +1,9 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, type Location } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { useCurrentUser, useSignInMutation, useSignUpMutation } from '@entities/user'
+import { userApi, useCurrentUser, useSignInMutation, useSignUpMutation } from '@entities/user'
+import { useAppDispatch } from '@app/store'
 
 import { ROUTES } from '@shared/config/routes'
 import { cn } from '@shared/lib/cn'
@@ -15,6 +16,8 @@ type AuthMode = 'signin' | 'signup'
 
 export function LoginPage() {
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
+    const { state } = useLocation()
     const { isAuthenticated } = useCurrentUser()
 
     const [signIn, { isLoading: isSigningIn }] = useSignInMutation()
@@ -29,9 +32,14 @@ export function LoginPage() {
 
     useEffect(() => {
         if (isAuthenticated) {
-            navigate(ROUTES.PROFILE, { replace: true })
+            const from = (state as { from?: Location } | null)?.from
+            const destination = from && from.pathname.startsWith('/') &&
+                !from.pathname.startsWith('//') && !from.pathname.includes('\\')
+                ? { pathname: from.pathname, search: from.search, hash: from.hash }
+                : ROUTES.PROFILE
+            navigate(destination, { replace: true })
         }
-    }, [isAuthenticated, navigate])
+    }, [isAuthenticated, navigate, state])
 
     const handleModeChange = (newMode: AuthMode) => {
         setMode(newMode)
@@ -55,13 +63,13 @@ export function LoginPage() {
                     : await signUp(payload).unwrap()
 
             setAccessToken(response.token)
+            await dispatch(userApi.util.upsertQueryData('getMe', undefined, response))
 
             toast.success(
                 mode === 'signin'
                     ? 'Вы успешно вошли в систему'
                     : 'Регистрация прошла успешно',
             )
-            navigate(ROUTES.PROFILE, { replace: true })
         } catch (err: unknown) {
             const errorMessage =
                 (err as { data?: { message?: string } })?.data?.message ||

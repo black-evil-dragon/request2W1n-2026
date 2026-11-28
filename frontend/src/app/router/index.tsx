@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AppLayout } from "@widgets/app-layout";
+import { ProtectedRoute } from "@features/auth-guard/ui/ProtectedRoute";
 
 import { ForbiddenPage } from "@pages/forbidden";
 import { GamePage } from "@pages/game";
@@ -19,7 +20,7 @@ export function Router() {
             <Routes>
                 <Route path={ROUTES.LOGIN} element={<LoginPage />} />
 
-                <Route element={<AppLayout />}>
+                <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
                     <Route index element={<Navigate to={ROUTES.PROFILE} replace />} />
                     <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
 

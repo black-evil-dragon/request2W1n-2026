@@ -1,5 +1,4 @@
 import { API, USER_API } from '@shared/api';
-import type { Role } from '../model/types'
 
 export const logoutApi = API.injectEndpoints({
     endpoints: (build) => ({

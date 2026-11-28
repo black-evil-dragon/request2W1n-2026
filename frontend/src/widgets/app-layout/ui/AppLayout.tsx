@@ -3,9 +3,11 @@ import { useDispatch } from 'react-redux'
 import { toast } from 'sonner'
 import { API } from '@shared/api'
 import { useCurrentUser } from '@entities/user/model/useCurrentUser'
+import { useLogoutMutation } from '@features/logout/api'
 import { useListGamesQuery } from '@entities/game/api'
 import { buildPath, ROUTES } from '@shared/config/routes'
 import { cn } from '@shared/lib/cn'
+import { clearAccessToken } from '@shared/utils/localStorage'
 
 const NAV = [
     { to: ROUTES.PROFILE, label: 'Профиль' },
@@ -17,6 +19,7 @@ export function AppLayout() {
     const dispatch = useDispatch()
     const navigate = useNavigate()
     const { isAuthenticated } = useCurrentUser()
+    const [logout, { isLoading: loggingOut }] = useLogoutMutation()
 
     // Запрашиваем только свои игры. RTK Query закэширует результат.
     const { data: myGames = [] } = useListGamesQuery(
@@ -27,10 +30,16 @@ export function AppLayout() {
     // Оставляем только те, что ещё не завершены
     const activeGames = myGames.filter((g) => g.status !== 'FINISHED')
 
-    const handleLogout = () => {
-        dispatch(API.util.resetApiState())
-        toast('Вы вышли')
-        navigate(ROUTES.LOGIN, { replace: true })
+    const handleLogout = async () => {
+        try {
+            await logout().unwrap()
+            clearAccessToken()
+            dispatch(API.util.resetApiState())
+            navigate(ROUTES.LOGIN, { replace: true })
+            toast('Вы вышли')
+        } catch {
+            toast.error('Не удалось выйти')
+        }
     }
 
     return (
@@ -93,6 +102,7 @@ export function AppLayout() {
                     </div>
                     <button
                         onClick={handleLogout}
+                        disabled={loggingOut}
                         className="w-full text-left px-3 py-2 rounded-md text-sm text-red-600 hover:bg-red-50 transition-colors"
                     >
                         Выйти
