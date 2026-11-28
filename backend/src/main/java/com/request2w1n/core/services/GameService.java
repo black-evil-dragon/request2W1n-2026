@@ -210,7 +210,7 @@ public class GameService {
             // Старый UI передаёт x/y последней существующей вершины вместе со стеной.
             // Это ссылка на вершину, а не попытка поставить вторую точку в занятый узел.
             if (!(onWall && existingOwnPoint)) {
-                validateNewPoint(game, board, request.x(), request.y());
+                validateNewPoint(game, board, request.x(), request.y(), mover);
                 if (hasWall && !onWall) {
                     throw ApiException.badRequest("Новая точка должна входить в строящуюся стену");
                 }
@@ -250,10 +250,15 @@ public class GameService {
         game.setRedScore(scoreOf(board, PlayerColor.RED));
         // Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
         game.setFinishOfferedBy(null);
-        // Стена построена — внеочередной ход, иначе передаём сопернику
-        if (!hasWall) {
+
+        // После границы даётся 1 доп. ход, но двух доп. ходов подряд не даётся
+        if (hasWall && !game.isExtraTurnUsed()) {
+            game.setExtraTurnUsed(true); // даём один доп. ход, currentTurn остаётся mover
+        } else {
+            game.setExtraTurnUsed(false);
             game.setCurrentTurn(mover.opponent());
         }
+
         // Отсутствие свободных точек ещё не означает конец: по ТЗ можно ходить одной стеной.
         if (!hasFreePoint(board, game.getSize()) && !moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn())) {
             if (moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn().opponent())) {
@@ -332,7 +337,7 @@ public class GameService {
     private boolean isInsideAnyWall(BoardState board, int x, int y) {
         return board.walls().stream().anyMatch(wall -> PolygonGeometry.strictlyInside(x, y, wall.boundary()));
     }
-    private void validateNewPoint(Game game, BoardState board, int x, int y) {
+    private void validateNewPoint(Game game, BoardState board, int x, int y, PlayerColor mover) {
         if (x < 0 || y < 0 || x > game.getSize() || y > game.getSize()) {
             throw ApiException.badRequest("Точка (" + x + ", " + y + ") вне поля");
         }
@@ -342,7 +347,20 @@ public class GameService {
         if (isInsideAnyWall(board, x, y)) {
             throw ApiException.badRequest("Нельзя ставить точку внутри захваченной территории");
         }
+
+        // проверяем соседство точек
+        boolean playerHasPoints = board.points().stream().anyMatch(p -> p.color() == mover);
+        if (playerHasPoints && !hasNeighborPoint(board, x, y, mover)) {
+            throw ApiException.badRequest("Точку можно ставить только рядом со своей уже поставленной точкой");
+        }
     }
+
+    private boolean hasNeighborPoint(BoardState board, int x, int y, PlayerColor mover) {
+        return board.points().stream().anyMatch(p ->
+                p.color() == mover && Math.abs(p.x() - x) <= 1 && Math.abs(p.y() - y) <= 1
+        );
+    }
+
     private boolean hasFreePoint(BoardState board, int size) {
         return IntStream.rangeClosed(0, size).anyMatch(y ->
             IntStream.rangeClosed(0, size).anyMatch(x -> !board.hasPoint(x, y) && !isInsideAnyWall(board, x, y))

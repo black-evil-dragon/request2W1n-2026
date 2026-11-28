@@ -1,63 +1,36 @@
 package com.request2w1n.core.dto;
 
-import com.request2w1n.core.models.BoardState;
-import com.request2w1n.core.models.Game;
-import com.request2w1n.core.models.enums.GameMode;
-import com.request2w1n.core.models.enums.GameResult;
-import com.request2w1n.core.models.enums.GameStatus;
-import com.request2w1n.core.models.enums.PlayerColor;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Полное состояние партии для фронта: поле, стены, счёт, чей ход.
+ * Ход игрока.
+ * <p>
+ * <ul>
+ *     <li>{@code x}, {@code y} — поставить новую точку (необязательно при игре только стеной);</li>
+ *     <li>{@code boundary} — замкнутая стена по уже существующим точкам (необязательно).</li>
+ * </ul>
+ * Если стена не передана — ход просто переходит сопернику. Если передана и валидна —
+ * игрок получает внеочередной ход.
+ * {@code version} — необязательная версия снимка для отклонения устаревшего хода.
+ * При стене x/y могут ссылаться на её существующую свою вершину для совместимости UI.
  */
-public record GameStateResponse(
-    Long id,
-    int size,
-    GameMode mode,
-    GameStatus status,
-    PlayerColor currentTurn,
-    Long blackPlayerId,
-    String blackPlayerEmail,
-    int blackPlayerRating,
-    Long redPlayerId,
-    String redPlayerEmail,
-    int redPlayerRating,
-    double blackScore,
-    double redScore,
-    GameResult winner,
-    PlayerColor finishOfferedBy,
-    List<BoardState.Point> points,
-    List<BoardState.Wall> walls,
-    LocalDateTime createdAt,
-    Long version
+public record MoveRequest(
+        @Min(0) @Max(20) Integer x,
+        @Min(0) @Max(20) Integer y,
+        @Size(max = 442) List<@NotNull @Valid Coordinate> boundary,
+        @PositiveOrZero Long version
 ) {
+    public MoveRequest(Integer x, Integer y, List<Coordinate> boundary) {
+        this(x, y, boundary, null);
+    }
 
-    public static GameStateResponse from(Game game) {
-        BoardState board = game.getBoardState() == null ? BoardState.empty() : game.getBoardState();
-
-        return new GameStateResponse(
-            game.getId(),
-            game.getSize(),
-            game.getMode(),
-            game.getStatus(),
-            game.getCurrentTurn(),
-            game.getBlackPlayer() == null ? null : game.getBlackPlayer().getId(),
-            game.getBlackPlayer() == null ? null : game.getBlackPlayer().getEmail(),
-            game.getBlackPlayer() == null ? 0 : game.getBlackPlayer().getRating(),
-            game.getRedPlayer() == null ? null : game.getRedPlayer().getId(),
-            game.getRedPlayer() == null ? null : game.getRedPlayer().getEmail(),
-            game.getRedPlayer() == null ? 0 : game.getRedPlayer().getRating(),
-            game.getBlackScore(),
-            game.getRedScore(),
-            game.getWinner(),
-            game.getFinishOfferedBy(),
-            board.points(),
-            board.walls(),
-            game.getCreatedAt(),
-            game.getVersion()
-        );
+    public record Coordinate(@Min(0) @Max(20) int x, @Min(0) @Max(20) int y) {
     }
 }

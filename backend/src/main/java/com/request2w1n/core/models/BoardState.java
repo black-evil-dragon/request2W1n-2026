@@ -63,4 +63,6 @@ public record BoardState(
      */
     public record Coords(int x, int y) {
     }
+
+    public record BonusPoint(Coords coords, int cost){}
 }
