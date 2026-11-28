@@ -1,5 +1,5 @@
 import { API, GAME_API } from '@shared/api'
-import type { CreateGameRequest, Game, MoveRequest } from '../model/types'
+import type { BotDemo, BotDifficulty, BotTurn, CreateGameRequest, DemoPosition, Game, MoveRequest } from '../model/types'
 
 export const gameApi = API.injectEndpoints({
     endpoints: (build) => ({
@@ -28,6 +28,20 @@ export const gameApi = API.injectEndpoints({
             invalidatesTags: (_r, _e, { id }) => [{ type: 'Game', id }],
         }),
 
+        setBotDifficulty: build.mutation<Game, { id: number; difficulty: BotDifficulty }>({
+            query: ({ id, difficulty }) => ({ url: GAME_API.BOT_DIFFICULTY(id), method: 'PATCH', body: { difficulty } }),
+            invalidatesTags: (_r, _e, { id }) => [{ type: 'Game', id }],
+        }),
+
+        playBotTurn: build.mutation<BotTurn, { id: number; version: number }>({
+            query: ({ id, version }) => ({ url: GAME_API.BOT_TURN(id), method: 'POST', body: { version } }),
+            invalidatesTags: (_r, _e, { id }) => [{ type: 'Game', id }],
+        }),
+
+        playBotDemo: build.mutation<BotDemo, DemoPosition>({
+            query: (position) => ({ url: GAME_API.BOT_DEMO(position), method: 'POST' }),
+        }),
+
         finishGame: build.mutation<Game, number>({
             query: (id) => ({ url: GAME_API.FINISH(id), method: 'POST' }),
             invalidatesTags: (_r, _e, id) => ['GameList', { type: 'Game', id }],
@@ -43,4 +57,7 @@ export const {
     useJoinGameMutation,
     useMakeMoveMutation,
     useFinishGameMutation,
+    useSetBotDifficultyMutation,
+    usePlayBotTurnMutation,
+    usePlayBotDemoMutation,
 } = gameApi

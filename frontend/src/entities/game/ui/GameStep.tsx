@@ -19,7 +19,7 @@ export const GameStep = ({ game, isMyTurn, myColor }: GameStepProps) => {
                 />
                 <span className="font-medium">
                     {game.status === 'FINISHED'
-                        ? game.winner
+                        ? game.winner && game.winner !== 'DRAW'
                             ? `Победили ${game.winner === 'BLACK' ? 'чёрные' : 'красные'}`
                             : 'Ничья'
                         : isMyTurn

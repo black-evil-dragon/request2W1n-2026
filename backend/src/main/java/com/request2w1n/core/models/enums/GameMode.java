@@ -9,5 +9,6 @@ package com.request2w1n.core.models.enums;
  */
 public enum GameMode {
     LOCAL,
-    ONLINE
+    ONLINE,
+    BOT
 }

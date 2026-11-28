@@ -10,6 +10,15 @@ volumes:
 
 
 services:
+  bot:
+    build:
+      context: ./bot-service
+    environment:
+      BOT_BIND: 0.0.0.0
+    networks:
+      - request2w1n-network
+    restart: unless-stopped
+
   # * _______________________ NGINX _______________________
   nginx:
     container_name: request2w1n_nginx
@@ -76,6 +85,7 @@ services:
 
     environment:
       DATABASE_HOST: jdbc:postgresql://request2w1n_db:5432/${DATABASE_NAME}
+      APP_BOT_URL: http://bot:8091
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DEVTOOLS_RESTART_ENABLED: false
 
@@ -83,6 +93,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      bot:
+        condition: service_started
 
     networks:
       - request2w1n-network

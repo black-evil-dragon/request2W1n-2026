@@ -25,6 +25,9 @@ export const GAME_API = {
     JOIN: (id: ID) => `/api/games/${id}/join`,
     MOVE: (id: ID) => `/api/games/${id}/move`,
     FINISH: (id: ID) => `/api/games/${id}/finish`,
+    BOT_DIFFICULTY: (id: ID) => `/api/games/${id}/bot/difficulty`,
+    BOT_TURN: (id: ID) => `/api/games/${id}/bot/turn`,
+    BOT_DEMO: (position: string) => `/api/games/bot/demo/${position}`,
 } as const
 
 export const LEADERBOARD_API = {

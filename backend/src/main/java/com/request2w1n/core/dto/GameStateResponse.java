@@ -3,6 +3,7 @@ package com.request2w1n.core.dto;
 
 import com.request2w1n.core.models.BoardState;
 import com.request2w1n.core.models.Game;
+import com.request2w1n.core.models.enums.BotDifficulty;
 import com.request2w1n.core.models.enums.GameMode;
 import com.request2w1n.core.models.enums.GameResult;
 import com.request2w1n.core.models.enums.GameStatus;
@@ -30,6 +31,8 @@ public record GameStateResponse(
     PlayerColor finishOfferedBy,
     List<BoardState.Point> points,
     List<BoardState.Wall> walls,
+    BotDifficulty botDifficulty,
+    Long version,
     LocalDateTime createdAt
 ) {
 
@@ -52,6 +55,8 @@ public record GameStateResponse(
             game.getFinishOfferedBy(),
             board.points(),
             board.walls(),
+            game.getBotDifficulty(),
+            game.getVersion(),
             game.getCreatedAt()
         );
     }

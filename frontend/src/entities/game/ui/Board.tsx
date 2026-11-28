@@ -15,6 +15,8 @@ interface BoardProps {
     onIntersectionClick?: (p: Point) => void
     draftPath?: Point[]
     draftStart?: Point | null
+    previewPoint?: Point
+    highlightPoint?: Point | null
     draftColor?: Color
 }
 
@@ -24,6 +26,8 @@ export function Board({
     onIntersectionClick,
     draftPath,
     draftStart,
+    previewPoint,
+    highlightPoint,
     draftColor,
 }: BoardProps) {
     const { size, points, walls, currentTurn } = game
@@ -31,9 +35,6 @@ export function Board({
     const viewSize = BOARD + PAD * 2
     const c = (v: number) => PAD + v * step
     const r = Math.max(step * 0.16, 0.5)
-
-    const pointsMap = new Map<string, Color>()
-    for (const p of points) pointsMap.set(`${p.x},${p.y}`, p.color)
 
     const handleClick = (e: MouseEvent<SVGSVGElement>) => {
         if (disabled || !onIntersectionClick) return
@@ -108,6 +109,14 @@ export function Board({
                 />
             )}
 
+            {previewPoint && (
+                <circle cx={c(previewPoint.x)} cy={c(previewPoint.y)} r={r}
+                    fill={COLOR_HEX[draftColor ?? currentTurn]} fillOpacity={0.6} />
+            )}
+            {highlightPoint && (
+                <circle cx={c(highlightPoint.x)} cy={c(highlightPoint.y)} r={r * 1.7}
+                    fill="none" stroke="#b45309" strokeWidth={0.4} />
+            )}
             {points.map((p, i) => (
                 <circle key={`d${i}`} cx={c(p.x)} cy={c(p.y)} r={r} fill={COLOR_HEX[p.color]} />
             ))}

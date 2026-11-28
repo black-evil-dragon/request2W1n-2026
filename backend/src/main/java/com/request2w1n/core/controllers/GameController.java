@@ -1,6 +1,10 @@
 package com.request2w1n.core.controllers;
 
 import com.request2w1n.core.dto.*;
+import com.request2w1n.core.dto.bot.BotDemoResponse;
+import com.request2w1n.core.dto.bot.BotTurnResponse;
+import com.request2w1n.core.models.enums.BotDifficulty;
+import jakarta.validation.constraints.NotNull;
 import com.request2w1n.core.services.GameService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -63,6 +67,28 @@ public class GameController {
         @AuthenticationPrincipal UserPrincipal principal
     ) {
         return gameService.move(id, request, principal.id());
+    }
+
+    public record DifficultyRequest(@NotNull BotDifficulty difficulty) {}
+    public record BotTurnRequest(@NotNull Long version) {}
+
+    @PatchMapping("/{id}/bot/difficulty")
+    public GameStateResponse setDifficulty(@PathVariable Long id,
+            @Valid @RequestBody DifficultyRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return gameService.setDifficulty(id, principal.id(), request.difficulty());
+    }
+
+    @PostMapping("/{id}/bot/turn")
+    public BotTurnResponse botTurn(@PathVariable Long id,
+            @Valid @RequestBody BotTurnRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return gameService.botTurn(id, principal.id(), request.version());
+    }
+
+    @PostMapping("/bot/demo/{position}")
+    public BotDemoResponse demonstrate(@PathVariable String position) {
+        return gameService.demonstrate(position);
     }
 
     /// # POST `/api/games/{id}/finish`

@@ -1,6 +1,7 @@
 package com.request2w1n.core.models;
 
 
+import com.request2w1n.core.models.enums.BotDifficulty;
 import com.request2w1n.core.models.enums.GameMode;
 import com.request2w1n.core.models.enums.GameResult;
 import com.request2w1n.core.models.enums.GameStatus;
@@ -76,6 +77,13 @@ public class Game {
     @Enumerated(EnumType.STRING)
     @Column(name = "finish_offered_by", length = 8)
     private PlayerColor finishOfferedBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "bot_difficulty", length = 8)
+    private BotDifficulty botDifficulty;
+
+    @Column(name = "extra_turn", nullable = false)
+    private boolean extraTurn;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -1,7 +1,9 @@
 import type { User } from '@entities/user/model/types'
 
 export type Color = 'BLACK' | 'RED'
-export type GameMode = 'LOCAL' | 'ONLINE'
+export type GameMode = 'LOCAL' | 'ONLINE' | 'BOT'
+export type BotDifficulty = 'EASY' | 'MEDIUM' | 'MAX'
+export type DemoPosition = 'capture' | 'block'
 export type GameStatus = 'WAITING' | 'IN_PROGRESS' | 'FINISHED'
 
 export interface Point {
@@ -33,7 +35,9 @@ export interface Game {
 
     blackScore: number
     redScore: number
-    winner: Color | null
+    winner: Color | 'DRAW' | null
+    botDifficulty: BotDifficulty | null
+    version: number
     finishOfferedBy: Color | null
 
     points: PlacedPoint[]
@@ -43,14 +47,15 @@ export interface Game {
 }
 
 export interface MoveRequest {
-    x: number
-    y: number
+    x?: number | null
+    y?: number | null
     boundary?: Point[]
 }
 
 export interface CreateGameRequest {
     size: number
     mode: GameMode
+    botDifficulty?: BotDifficulty
 }
 
 export function getMyColor(game: Game, user: User | null): Color | null {
@@ -59,4 +64,20 @@ export function getMyColor(game: Game, user: User | null): Color | null {
     if (game.blackPlayerId === Number(user.id)) return 'BLACK'
     if (game.redPlayerId === Number(user.id)) return 'RED'
     return null
+}
+export interface BotTurn {
+    game: Game
+    move: MoveRequest
+    features: {
+        gain: number
+        removed: number
+        threat: number
+        friendly: number
+        future: number
+    }
+}
+
+export interface BotDemo {
+    before: Game
+    turn: BotTurn
 }

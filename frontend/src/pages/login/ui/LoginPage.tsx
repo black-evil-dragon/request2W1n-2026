@@ -52,7 +52,7 @@ export function LoginPage() {
 
             // Сохраняем accessToken (например, в Redux store или localStorage)
             // и обновляем состояние текущего пользователя данными response.user
-            setAccessToken(response.accessToken)
+            setAccessToken(response.token)
 
             toast.success(
                 mode === 'signin'

@@ -14,6 +14,14 @@ volumes:
 
 
 services:
+  bot-dev:
+    build:
+      context: ./bot-service
+    environment:
+      BOT_BIND: 0.0.0.0
+    networks:
+      - request2w1n-network-dev
+
   # * _______________________ NGINX _______________________
   nginx-dev:
     container_name: request2w1n_nginx_dev
@@ -81,6 +89,7 @@ services:
 
     environment:
       DATABASE_HOST: jdbc:postgresql://request2w1n_db:5432/${DATABASE_NAME}
+      APP_BOT_URL: http://bot-dev:8091
       SPRING_PROFILES_ACTIVE: dev
       SPRING_DEVTOOLS_RESTART_ENABLED: true
       MAVEN_CONFIG: /root/.m2
@@ -94,6 +103,7 @@ services:
 
     depends_on:
       - db-dev
+      - bot-dev
 
     command: >
       ./mvnw spring-boot:run

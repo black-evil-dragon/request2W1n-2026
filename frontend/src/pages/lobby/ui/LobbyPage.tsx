@@ -6,9 +6,11 @@ import {
     useCreateGameMutation,
     useJoinGameMutation,
 } from '@entities/game/api'
-import type { Game, GameMode } from '@entities/game/model/types'
+import type { BotDifficulty, Game, GameMode } from '@entities/game/model/types'
 import { useCurrentUser } from '@entities/user/model/useCurrentUser'
 import { buildPath } from '@shared/config/routes'
+import { BotDifficultySelect } from '@entities/game/ui/BotDifficultySelect'
+import { BotDemoTab } from './BotDemoTab'
 
 export function LobbyPage() {
     const navigate = useNavigate()
@@ -20,6 +22,8 @@ export function LobbyPage() {
 
     const [size, setSize] = useState(10)
     const [mode, setMode] = useState<GameMode>('ONLINE')
+    const [difficulty, setDifficulty] = useState<BotDifficulty>('MEDIUM')
+    const [view, setView] = useState<'lobby' | 'demo'>('lobby')
 
 
     const handleCreate = async () => {
@@ -28,7 +32,7 @@ export function LobbyPage() {
             return
         }
         try {
-            const created = await createGame({ size, mode }).unwrap()
+            const created = await createGame({ size, mode, botDifficulty: mode === 'BOT' ? difficulty : undefined }).unwrap()
             navigate(buildPath.game(created.id))
         } catch {
             toast.error('Не удалось создать игру')
@@ -50,12 +54,18 @@ export function LobbyPage() {
     return (
         <div className="max-w-4xl flex flex-col gap-6">
             <div className="flex items-end justify-between gap-4">
-                <h1 className="text-2xl font-semibold">Лобби</h1>
-                <button onClick={() => refetch()} className="text-sm text-slate-500 hover:text-slate-900">
+                <nav aria-label="Разделы игры" className="flex flex-wrap gap-2">
+                    <button aria-pressed={view === 'lobby'} onClick={() => setView('lobby')}
+                        className="rounded-md border px-3 py-2 text-sm aria-pressed:bg-slate-900 aria-pressed:text-white">Лобби</button>
+                    <button aria-pressed={view === 'demo'} onClick={() => setView('demo')}
+                        className="rounded-md border px-3 py-2 text-sm aria-pressed:bg-slate-900 aria-pressed:text-white">Стратегия компьютера</button>
+                </nav>
+                <button hidden={view !== 'lobby'} onClick={() => refetch()} className="text-sm text-slate-500 hover:text-slate-900">
                     Обновить
                 </button>
             </div>
 
+            {view === 'demo' ? <BotDemoTab /> : <>
             <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end gap-3">
                 <label className="flex flex-col gap-1 text-sm">
                     <span className="text-slate-500">Размер поля</span>
@@ -78,8 +88,11 @@ export function LobbyPage() {
                     >
                         <option value="ONLINE">Онлайн</option>
                         <option value="LOCAL">Локально (за одним ПК)</option>
+                        <option value="BOT">Против компьютера</option>
                     </select>
                 </label>
+
+                {mode === 'BOT' && <BotDifficultySelect value={difficulty} onChange={setDifficulty} disabled={creating} />}
 
                 <button
                     onClick={handleCreate}
@@ -162,6 +175,7 @@ export function LobbyPage() {
                     </table>
                 )}
             </div>
+            </>}
         </div>
     )
 }
