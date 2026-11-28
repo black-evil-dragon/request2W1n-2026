@@ -63,4 +63,10 @@ public record BoardState(
      */
     public record Coords(int x, int y) {
     }
+
+    /**
+     * Точки, при захвате которых даются дополнительные очки
+     */
+    public record BonusPoint(Coords coords, int cost) {
+    }
 }

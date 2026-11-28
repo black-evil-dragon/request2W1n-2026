@@ -55,7 +55,7 @@ public class PolygonValidationService {
 
         // "Not neighbors"
         for (int i = 0; i < boundarySize; i++) {
-            if (checkEdgeDistance(outline.get(i), outline.get(next(i, boundarySize)))) {
+            if (checkEdgeDistance(outline.get(i), outline.get((i+1) % boundarySize))) {
                 return Result.invalid("Точки не являются соседними");
             }
         }
@@ -68,7 +68,7 @@ public class PolygonValidationService {
             }
         }
         for (int i = 0; i < boundarySize; i++) {
-            if (checkDiagonal(outline.get(i), outline.get(next(i, boundarySize)), outline, boundarySet)) {
+            if (checkDiagonal(outline.get(i), outline.get((i+1) % boundarySize), outline, boundarySet)) {
                 return Result.invalid("Самопересечения в новой территории");
             }
         }
@@ -328,7 +328,73 @@ public class PolygonValidationService {
         return inside;
     }
 
-    private int next(int i, int size) {
-        return (i == size - 1) ? 0 : i + 1;
+
+    /**
+     * Возвращает список бонусных точек, которые находятся внутри хотя бы одной из стен.
+     */
+    public static List<BoardState.BonusPoint> getCapturedBonusPoints(
+            List<BoardState.BonusPoint> bonusPoints,
+            List<BoardState.Wall> walls
+    ) {
+        if (bonusPoints == null || bonusPoints.isEmpty() || walls == null || walls.isEmpty()) {
+            return List.of();
+        }
+
+        List<BoardState.BonusPoint> captured = new ArrayList<>();
+
+        for (BoardState.BonusPoint bp : bonusPoints) {
+            for (BoardState.Wall wall : walls) {
+                if (isPointInBoundingBox(bp.coords(), wall.boundary())) {
+                    if (isPointInsideWall(bp.coords(), wall.boundary())) {
+                        captured.add(bp);
+                        break;
+                    }
+                }
+            }
+        }
+        return captured;
+    }
+
+    /**
+     * Ray Casting
+     */
+    private static boolean isPointInsideWall(BoardState.Coords point, List<BoardState.Coords> wall) {
+        boolean inside = false;
+        int n = wall.size();
+
+        if (wall.contains(point)) {
+            return true;
+        }
+
+        for (int i = 0; i < n; i++) {
+            BoardState.Coords p1 = wall.get(i);
+            BoardState.Coords p2 = wall.get((i + 1) % n);
+
+            if ((p1.y() > point.y()) != (p2.y() > point.y())) {
+                double intersectX = (double) (p2.x() - p1.x()) * (point.y() - p1.y()) / (p2.y() - p1.y()) + p1.x();
+
+                if (point.x() < intersectX) {
+                    inside = !inside;
+                }
+            }
+        }
+        return inside;
+    }
+
+    private static boolean isPointInBoundingBox(BoardState.Coords point, List<BoardState.Coords> wall) {
+        int xMin = Integer.MAX_VALUE;
+        int xMax = Integer.MIN_VALUE;
+        int yMin = Integer.MAX_VALUE;
+        int yMax = Integer.MIN_VALUE;
+
+        for (BoardState.Coords p : wall) {
+            xMin = Math.min(xMin, p.x());
+            xMax = Math.max(xMax, p.x());
+            yMin = Math.min(yMin, p.y());
+            yMax = Math.max(yMax, p.y());
+        }
+
+        return point.x() >= xMin && point.x() <= xMax &&
+                point.y() >= yMin && point.y() <= yMax;
     }
 }

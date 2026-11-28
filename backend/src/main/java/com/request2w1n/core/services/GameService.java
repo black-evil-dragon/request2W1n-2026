@@ -7,10 +7,7 @@ import com.request2w1n.core.dto.MoveRequest;
 import com.request2w1n.core.models.BoardState;
 import com.request2w1n.core.models.Game;
 import com.request2w1n.core.models.User;
-import com.request2w1n.core.models.enums.GameMode;
-import com.request2w1n.core.models.enums.GameResult;
-import com.request2w1n.core.models.enums.GameStatus;
-import com.request2w1n.core.models.enums.PlayerColor;
+import com.request2w1n.core.models.enums.*;
 import com.request2w1n.core.repositories.GameRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -61,7 +58,9 @@ public class GameService {
         game.setSize(request.size());
         game.setMode(request.mode());
         game.setBoardState(BoardState.empty());
-        game.setCurrentTurn(randomColor());
+        game.setFirstPlayer(request.firstPlayer());
+        game.setBonusPointCount(request.bonusPointsCount());
+        game.setBonusPoints(generateBonusPoints(request.bonusPointsCount(), game));
 
         if (request.mode() == GameMode.LOCAL) {
             game.setStatus(GameStatus.IN_PROGRESS);
@@ -118,7 +117,13 @@ public class GameService {
         }
 
         game.setStatus(GameStatus.IN_PROGRESS);
-        game.setCurrentTurn(randomColor());
+        if (Objects.equals(game.getFirstPlayer(), FirstPlayer.RANDOM)) {
+            game.setCurrentTurn(randomColor());
+        } else if (Objects.equals(game.getFirstPlayer(), FirstPlayer.RED)) {
+            game.setCurrentTurn(PlayerColor.RED);
+        } else {
+            game.setCurrentTurn(PlayerColor.BLACK);
+        }
 
         return GameStateResponse.from(gameRepository.save(game));
     }
@@ -188,8 +193,8 @@ public class GameService {
         game.setBoardState(board);
 
         // Счёт всегда пересчитывается из стен — без накопления ошибок
-        game.setBlackScore(scoreOf(board, PlayerColor.BLACK));
-        game.setRedScore(scoreOf(board, PlayerColor.RED));
+        game.setBlackScore(scoreOf(board, PlayerColor.BLACK, game));
+        game.setRedScore(scoreOf(board, PlayerColor.RED, game));
 
         // * Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
         game.setFinishOfferedBy(null);
@@ -319,11 +324,16 @@ public class GameService {
                 py <= Math.max(a.y(), b.y());
     }
 
-    private double scoreOf(BoardState board, PlayerColor color) {
-        return board.walls().stream()
-            .filter(wall -> wall.owner() == color)
-            .mapToDouble(wall -> area(wall.boundary()))
-            .sum();
+    private double scoreOf(BoardState board, PlayerColor color, Game game) {
+        List<BoardState.Wall> playerWalls = board.walls().stream()
+                .filter(wall -> wall.owner() == color)
+                        .toList();
+        int bonus = PolygonValidationService.getCapturedBonusPoints(
+                game.getBonusPoints(),
+                playerWalls
+        ).stream().mapToInt(BoardState.BonusPoint::cost).sum();
+        return playerWalls.stream().mapToDouble(wall -> area(wall.boundary())).sum()
+                + bonus;
     }
 
     private boolean isInsideAnyWall(BoardState board, int x, int y) {
@@ -413,5 +423,19 @@ public class GameService {
 
     private PlayerColor randomColor() {
         return RANDOM.nextBoolean() ? PlayerColor.BLACK : PlayerColor.RED;
+    }
+
+    private List<BoardState.BonusPoint> generateBonusPoints(int count, Game game) {
+        int size = game.getSize() + 1;
+        List<BoardState.BonusPoint> bonusPoints = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            bonusPoints.add(
+                    new BoardState.BonusPoint (new BoardState.Coords(
+                            (int) (Math.random() * (size+1)),
+                            (int) (Math.random() * (size+1))
+                    ), 5)
+            );
+        }
+        return bonusPoints;
     }
 }

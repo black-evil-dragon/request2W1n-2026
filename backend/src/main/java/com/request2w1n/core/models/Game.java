@@ -1,10 +1,7 @@
 package com.request2w1n.core.models;
 
 
-import com.request2w1n.core.models.enums.GameMode;
-import com.request2w1n.core.models.enums.GameResult;
-import com.request2w1n.core.models.enums.GameStatus;
-import com.request2w1n.core.models.enums.PlayerColor;
+import com.request2w1n.core.models.enums.*;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -14,6 +11,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Партия игры «Точки».
@@ -80,4 +78,21 @@ public class Game {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "first_player", nullable = false)
+    private FirstPlayer firstPlayer;
+
+    @Column(name = "bonus_points_count", nullable = false)
+    private int bonusPointCount;
+
+    @Column(name = "bonus_points", nullable = false)
+    private List<BoardState.BonusPoint> bonusPoints;
+
+    public List<BoardState.BonusPoint> getBonusPoints() {
+        return bonusPoints;
+    }
+
+    public void setBonusPoints(List<BoardState.BonusPoint> bonusPoints) {
+        this.bonusPoints = bonusPoints;
+    }
 }
