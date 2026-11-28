@@ -53,6 +53,16 @@ export interface CreateGameRequest {
     mode: GameMode
 }
 
+export interface ListGamesParams {
+    status?: 'WAITING' | 'IN_PROGRESS' | 'FINISHED'
+    mode?: 'LOCAL' | 'ONLINE'
+    size?: number
+    playerId?: number
+    mine?: boolean
+    page?: number
+    limit?: number
+}
+
 export function getMyColor(game: Game, user: User | null): Color | null {
     if (!user) return null
     if (game.mode === 'LOCAL') return game.currentTurn
