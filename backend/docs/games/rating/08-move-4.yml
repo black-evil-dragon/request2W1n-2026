@@ -1,0 +1,25 @@
+info:
+  name: 08 - Move 4 (5,4)
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{base_url}}/api/games/{{mmGameId}}/move"
+  body:
+    type: json
+    data: |-
+      {
+        "x": 5,
+        "y": 4
+      }
+  auth:
+    type: bearer
+    token: "{{mm_turn2_token}}"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
