@@ -1,6 +1,5 @@
 package com.request2w1n.core.dto;
 
-
 import com.request2w1n.core.models.BoardState;
 import com.request2w1n.core.models.Game;
 import com.request2w1n.core.models.enums.GameMode;
@@ -32,7 +31,8 @@ public record GameStateResponse(
     PlayerColor finishOfferedBy,
     List<BoardState.Point> points,
     List<BoardState.Wall> walls,
-    LocalDateTime createdAt
+    LocalDateTime createdAt,
+    Long version
 ) {
 
     public static GameStateResponse from(Game game) {
@@ -56,7 +56,8 @@ public record GameStateResponse(
             game.getFinishOfferedBy(),
             board.points(),
             board.walls(),
-            game.getCreatedAt()
+            game.getCreatedAt(),
+            game.getVersion()
         );
     }
 }

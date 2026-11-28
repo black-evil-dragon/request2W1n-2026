@@ -1,12 +1,17 @@
-import { ROLES } from "@entities/user/model/types";
-import { ProtectedRoute } from "@features/auth-guard/ui/ProtectedRoute";
-import { ForbiddenPage } from "@pages/forbidden/ui/ForbiddenPage";
-import { LoginPage } from "@pages/login/ui/LoginPage";
-import { ManagerPage } from "@pages/manager/ui/ManagerPage";
-import { ProfilePage } from "@pages/profile/ui/ProfilePage";
-import { ROUTES } from "@shared/config";
-import { AppLayout } from "@widgets/app-layout/ui/AppLayout";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+
+import { AppLayout } from "@widgets/app-layout";
+
+import { ForbiddenPage } from "@pages/forbidden";
+import { GamePage } from "@pages/game";
+import { LeaderboardPage } from "@pages/leaderboard";
+import { LobbyPage } from "@pages/lobby";
+import { LoginPage } from "@pages/login";
+import { ProfilePage } from "@pages/profile";
+
+import { ROUTES } from "@shared/config";
+
+
 
 export function Router() {
     return (
@@ -14,16 +19,17 @@ export function Router() {
             <Routes>
                 <Route path={ROUTES.LOGIN} element={<LoginPage />} />
 
-                <Route element={<ProtectedRoute />}>
-                    <Route element={<AppLayout />}>
-                        <Route index element={<Navigate to={ROUTES.PROFILE} replace />} />
-                        <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
-                        <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
+                <Route element={<AppLayout />}>
+                    <Route index element={<Navigate to={ROUTES.PROFILE} replace />} />
+                    <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
 
-                        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.MANAGER]} />}>
-                            <Route path={ROUTES.MANAGER} element={<ManagerPage />} />
-                        </Route>
-                    </Route>
+                    <Route path={ROUTES.GAME} element={<GamePage />} />
+                    <Route path={ROUTES.LOBBY} element={<LobbyPage />} />
+                    <Route path={ROUTES.LEADERBOARD} element={<LeaderboardPage />} />
+
+                    <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
+
+
                 </Route>
 
                 <Route path="*" element={<Navigate to={ROUTES.PROFILE} replace />} />

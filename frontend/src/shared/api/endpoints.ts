@@ -8,4 +8,25 @@ export const HEALTH_API = {
 
 export const USER_API = {
     GET_ME: "/api/me",
+
+    LOGIN: "/api/auth/signin",
+    REGISTER: "/api/auth/signup",
+
+    SESSION: "/api/auth/session",
+    REFRESH_SESSION: "/api/auth/refresh",
+
+    LOGOUT: "/api/auth/signout",
 } as const;
+
+export const GAME_API = {
+    LIST: '/api/games',
+    CREATE: '/api/games',
+    GET_BY_ID: (id: ID) => `/api/games/${id}`,
+    JOIN: (id: ID) => `/api/games/${id}/join`,
+    MOVE: (id: ID) => `/api/games/${id}/move`,
+    FINISH: (id: ID) => `/api/games/${id}/finish`,
+} as const
+
+export const LEADERBOARD_API = {
+    GET: '/api/leaderboard',
+} as const

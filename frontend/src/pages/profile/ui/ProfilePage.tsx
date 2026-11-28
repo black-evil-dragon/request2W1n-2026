@@ -1,5 +1,4 @@
-import { useCurrentUser } from '@entities/user/model/useCurrentUser'
-import { PageResult } from '@shared/ui/PageResult';
+import { useCurrentUser } from '@entities/user/model/useCurrentUser';
 
 export function ProfilePage() {
     const { user } = useCurrentUser()
@@ -20,7 +19,6 @@ export function ProfilePage() {
                 />
                 <Row label="ID" value={user.id} />
                 <Row label="Email" value={user.email} />
-                <Row label="Имя" value={user.name} />
             </div>
         </div>
     )
