@@ -16,7 +16,7 @@ const NAV = [
 export function AppLayout() {
     const dispatch = useDispatch()
     const navigate = useNavigate()
-    const { user, isAuthenticated } = useCurrentUser()
+    const { isAuthenticated } = useCurrentUser()
 
     // Запрашиваем только свои игры. RTK Query закэширует результат.
     const { data: myGames = [] } = useListGamesQuery(
@@ -71,9 +71,7 @@ export function AppLayout() {
                                     className={({ isActive }) =>
                                         cn(
                                             'px-3 py-2 rounded-md text-sm flex items-center justify-between transition-colors',
-                                            isActive
-                                                ? 'bg-blue-50 text-blue-700 font-medium'
-                                                : 'text-slate-600 hover:bg-slate-100',
+                                            isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100',
                                         )
                                     }
                                 >

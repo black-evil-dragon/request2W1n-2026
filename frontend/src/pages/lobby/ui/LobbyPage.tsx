@@ -1,51 +1,49 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+
+import { GameFilters } from '@widgets/game-filters'
+import { CreateGameSettings } from '@features/create-game'
+
+import type { Game, GameMode, GameStatus } from '@entities/game'
 import {
-    useListGamesQuery,
-    useCreateGameMutation,
     useJoinGameMutation,
-} from '@entities/game/api'
-import type { Game, GameMode } from '@entities/game/model/types'
-import { useCurrentUser } from '@entities/user/model/useCurrentUser'
+    useListGamesQuery
+} from '@entities/game'
+import { useCurrentUser } from '@entities/user'
+
+import type { ID } from '@shared/api'
 import { buildPath } from '@shared/config/routes'
+
+
 
 export function LobbyPage() {
     const navigate = useNavigate()
     const { user, isAuthenticated } = useCurrentUser()
 
     const [joinGame] = useJoinGameMutation()
-    const [createGame, { isLoading: creating }] = useCreateGameMutation()
 
-    // Состояние для создания игры
-    const [size, setSize] = useState(10)
-    const [mode, setMode] = useState<GameMode>('ONLINE')
-
-    // Состояние для фильтров списка
-    const [filterStatus, setFilterStatus] = useState<string>('')
-    const [filterMode, setFilterMode] = useState<string>('')
-    const [filterMine, setFilterMine] = useState<boolean>(false)
+    const [filters, setFilters] = useState<{
+        status: GameStatus | ''
+        mode: GameMode | ''
+        mine: boolean
+    }>({
+        status: 'WAITING',
+        mode: 'ONLINE',
+        mine: false,
+    })
 
     const { data: games = [], isLoading, isError, refetch } = useListGamesQuery(
         {
-            status: (filterStatus as any) || undefined,
-            mode: (filterMode as any) || undefined,
-            mine: filterMine || undefined,
+            status: filters.status || undefined,
+            mode: filters.mode || undefined,
+            mine: filters.mine || undefined,
         },
         { skip: !isAuthenticated }
     )
 
-    const handleCreate = async () => {
-        if (size < 4 || size > 20) {
-            toast.error('Размер поля от 4 до 20')
-            return
-        }
-        try {
-            const created = await createGame({ size, mode }).unwrap()
-            navigate(buildPath.game(created.id))
-        } catch {
-            toast.error('Не удалось создать игру')
-        }
+    const handleCreate = async (id: ID) => {
+        navigate(buildPath.game(id))
     }
 
     const handleJoin = async (game: Game) => {
@@ -69,73 +67,15 @@ export function LobbyPage() {
             </div>
 
             {/* Панель создания игры */}
-            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end gap-3 shadow-sm">
-                <label className="flex flex-col gap-1 text-sm">
-                    <span className="text-slate-500">Размер поля</span>
-                    <input
-                        type="number"
-                        min={4}
-                        max={20}
-                        value={size}
-                        onChange={(e) => setSize(Number(e.target.value))}
-                        className="w-24 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-slate-900/20"
-                    />
-                </label>
-
-                <label className="flex flex-col gap-1 text-sm">
-                    <span className="text-slate-500">Режим</span>
-                    <select
-                        value={mode}
-                        onChange={(e) => setMode(e.target.value as GameMode)}
-                        className="px-3 py-2 border rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
-                    >
-                        <option value="ONLINE">Онлайн</option>
-                        <option value="LOCAL">Локально (за одним ПК)</option>
-                    </select>
-                </label>
-
-                <button
-                    onClick={handleCreate}
-                    disabled={creating}
-                    className="px-4 py-2 text-sm bg-slate-900 text-white rounded-md hover:bg-slate-800 disabled:opacity-50 transition"
-                >
-                    {creating ? 'Создание...' : 'Создать игру'}
-                </button>
-            </div>
+            <CreateGameSettings onSuccess={handleCreate}/>
 
             {/* Панель фильтров */}
-            <div className="flex flex-wrap items-center gap-3">
-                <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="px-3 py-1.5 text-sm border rounded-md bg-white"
-                >
-                    <option value="">Любой статус</option>
-                    <option value="WAITING">Ожидание (WAITING)</option>
-                    <option value="IN_PROGRESS">В процессе (IN_PROGRESS)</option>
-                    <option value="FINISHED">Завершены (FINISHED)</option>
-                </select>
-
-                <select
-                    value={filterMode}
-                    onChange={(e) => setFilterMode(e.target.value)}
-                    className="px-3 py-1.5 text-sm border rounded-md bg-white"
-                >
-                    <option value="">Любой режим</option>
-                    <option value="ONLINE">Онлайн</option>
-                    <option value="LOCAL">Локально</option>
-                </select>
-
-                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                    <input
-                        type="checkbox"
-                        checked={filterMine}
-                        onChange={(e) => setFilterMine(e.target.checked)}
-                        className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                    />
-                    Только мои игры
-                </label>
-            </div>
+            <GameFilters
+                status={filters.status}
+                mode={filters.mode}
+                mine={filters.mine}
+                onChange={setFilters}
+            />
 
             {/* Таблица игр */}
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
