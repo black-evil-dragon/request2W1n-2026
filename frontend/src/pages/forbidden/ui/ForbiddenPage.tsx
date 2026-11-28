@@ -1,9 +1,7 @@
 import { Link } from 'react-router-dom'
+import { ROUTES } from '@shared/config/routes'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-
-import { ROUTES } from '@shared/config/routes'
-
 
 export function ForbiddenPage() {
 

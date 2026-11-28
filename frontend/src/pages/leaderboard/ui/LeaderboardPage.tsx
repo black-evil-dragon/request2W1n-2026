@@ -1,4 +1,4 @@
-import { useGetLeaderboardQuery } from '@entities/leaderboard'
+import { useGetLeaderboardQuery } from '@entities/leaderboard/api'
 
 export function LeaderboardPage() {
     const { data = [], isLoading, isError } = useGetLeaderboardQuery()

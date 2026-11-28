@@ -1,14 +1,16 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { useGameInteraction } from '@features/game-interaction'
-
-import type { Game } from '@entities/game'
-import { Board, GameSidebarCard, GameStatisticsCard, GameStep, useFinishGameMutation, useGetGameQuery } from '@entities/game'
-import { useCurrentUser } from '@entities/user'
-
+import { useGetGameQuery, useFinishGameMutation } from '@entities/game/api'
+import { useGameInteraction } from '@features/game-interaction/model/useGameInteraction'
+import { useCurrentUser } from '@entities/user/model/useCurrentUser'
 import { ROUTES } from '@shared/config/routes'
 import { cn } from '@shared/lib/cn'
+import { Board } from '@entities/game/ui/Board'
+import type { Game } from '@entities/game/model/types'
+import { COLOR_HEX } from '@shared/config'
+import { GameStep } from '@entities/game/ui/GameStep'
+
 
 
 
@@ -26,7 +28,7 @@ const GameContent = ({ game }: { game: Game }) => {
         if (!confirm('Завершить партию?')) return
         try {
             await finishGame(game.id).unwrap()
-            game.mode === 'LOCAL' ? toast('Партия завершена') : toast('Отправлено предложение завершить партию')
+            toast('Партия завершена')
         } catch {
             toast.error('Не удалось завершить')
         }
@@ -45,11 +47,51 @@ const GameContent = ({ game }: { game: Game }) => {
         </div>
 
         <aside className="w-72 flex flex-col gap-4">
-            <GameSidebarCard game={game} />
+            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3">
+                <h2 className="font-semibold">Партия #{game.id}</h2>
+                <div className="text-sm flex flex-col gap-1">
+                    <div className="flex justify-between">
+                        <span className="text-slate-500">Режим</span>
+                        <span className="font-medium">{game.mode}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="text-slate-500">Поле</span>
+                        <span className="font-medium">{game.size}×{game.size}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                        <span className="text-slate-500">Чёрные</span>
+                        <span className="font-medium truncate max-w-[140px]">
+                            {game.blackPlayerEmail ?? '—'}
+                        </span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                        <span className="text-slate-500">Красные</span>
+                        <span className="font-medium truncate max-w-[140px]">
+                            {game.redPlayerEmail ?? '—'}
+                        </span>
+                    </div>
+                </div>
+            </div>
 
             {status == 'IN_PROGRESS' && <GameStep game={game} isMyTurn={isMyTurn} myColor={myColor} />}
 
-            {status != 'WAITING' && <GameStatisticsCard game={game} />}
+            {status != 'WAITING' && <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-2">
+                <span className="text-sm text-slate-500">Счёт</span>
+                <div className="flex justify-between text-sm">
+                    <span className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLOR_HEX.BLACK }} />
+                        Чёрные
+                    </span>
+                    <span className="font-medium">{game.blackScore.toFixed(1)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                    <span className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLOR_HEX.RED }} />
+                        Красные
+                    </span>
+                    <span className="font-medium">{game.redScore.toFixed(1)}</span>
+                </div>
+            </div>}
 
             {status == 'WAITING' && <p
                 className="px-4 py-2 text-sm text-center opacity-40"
@@ -94,6 +136,7 @@ export function GamePage() {
     const id = Number(gameId)
     const { data: game, isLoading, isError } = useGetGameQuery(id, { skip: !id })
 
+    console.log(id);
     if (!gameId || Number.isNaN(id)) {
         navigate(ROUTES.LOBBY, { replace: true })
         return null

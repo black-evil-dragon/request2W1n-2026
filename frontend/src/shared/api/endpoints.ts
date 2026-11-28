@@ -19,7 +19,7 @@ export const USER_API = {
 } as const;
 
 export const GAME_API = {
-    LIST: '/api/games',
+    LIST: '/api/games/waiting',
     CREATE: '/api/games',
     GET_BY_ID: (id: ID) => `/api/games/${id}`,
     JOIN: (id: ID) => `/api/games/${id}/join`,

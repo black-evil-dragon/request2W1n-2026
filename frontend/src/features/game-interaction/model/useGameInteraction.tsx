@@ -11,7 +11,7 @@ type Draft =
 const cheb = (a: Point, b: Point) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 
-
+// Достаем текст ошибки из ответа RTK Query
 const getErrorMessage = (err: any): string => {
     if (typeof err === 'string') return err
     if (typeof err?.data === 'string') return err.data
@@ -34,12 +34,12 @@ export function useGameInteraction(game: Game, user: User | null) {
                     ? 'RED'
                     : null
 
-    const isMyTurn = myColor !== null && game.status !== 'FINISHED' && game.currentTurn === myColor
+    const isMyTurn = myColor !== null && game.status !== 'FINISHED'
+
     const pointsMap = new Map<string, Color>()
-
-
     for (const p of game.points) pointsMap.set(`${p.x},${p.y}`, p.color)
 
+    // Обертка над мутацией с обработкой ошибок
     const send = async (move: { x: number; y: number; boundary?: Point[] }): Promise<boolean> => {
         try {
             await makeMove({ id: game.id, move }).unwrap()

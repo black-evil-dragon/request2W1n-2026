@@ -3,9 +3,9 @@ import { useDispatch } from 'react-redux'
 import { toast } from 'sonner'
 import { API } from '@shared/api'
 import { useCurrentUser } from '@entities/user/model/useCurrentUser'
-import { useListGamesQuery } from '@entities/game/api'
-import { buildPath, ROUTES } from '@shared/config/routes'
+import { ROUTES } from '@shared/config/routes'
 import { cn } from '@shared/lib/cn'
+import { useLogoutMutation } from '@features/logout/api'
 
 const NAV = [
     { to: ROUTES.PROFILE, label: 'Профиль' },
@@ -16,91 +16,49 @@ const NAV = [
 export function AppLayout() {
     const dispatch = useDispatch()
     const navigate = useNavigate()
-    const { isAuthenticated } = useCurrentUser()
 
-    // Запрашиваем только свои игры. RTK Query закэширует результат.
-    const { data: myGames = [] } = useListGamesQuery(
-        { mine: true, limit: 20 },
-        { skip: !isAuthenticated }
-    )
+    const { user } = useCurrentUser()
+    const [logout] = useLogoutMutation()
 
-    // Оставляем только те, что ещё не завершены
-    const activeGames = myGames.filter((g) => g.status !== 'FINISHED')
+    const handleLogout = async () => {
+        await logout()
 
-    const handleLogout = () => {
-        dispatch(API.util.resetApiState())
         toast('Вы вышли')
         navigate(ROUTES.LOGIN, { replace: true })
     }
 
     return (
         <div className="flex min-h-screen bg-slate-50">
-            <aside className="w-64 border-r bg-white p-4 flex flex-col">
-                <div className="font-semibold text-lg mb-4 px-3">🚀 Hackathon</div>
+            <aside className="w-60 border-r bg-white p-4 flex flex-col gap-1">
+                <div className="font-semibold text-lg mb-4">КРЕПОСТЬ</div>
 
-                <div className="flex flex-col gap-1">
-                    {NAV.map((item) => (
-                        <NavLink
-                            key={item.to}
-                            to={item.to}
-                            end
-                            className={({ isActive }) =>
-                                cn(
-                                    'px-3 py-2 rounded-md text-sm transition-colors',
-                                    isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100',
-                                )
-                            }
-                        >
-                            {item.label}
-                        </NavLink>
-                    ))}
-                </div>
-
-                <div className="mt-8 flex flex-col gap-2 flex-1 overflow-hidden">
-                    <div className="px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                        Мои активные игры
-                    </div>
-                    {activeGames.length === 0 ? (
-                        <div className="px-3 text-sm text-slate-400 italic">Нет активных партий</div>
-                    ) : (
-                        <div className="flex flex-col gap-1 overflow-y-auto pr-1">
-                            {activeGames.map((g) => (
-                                <NavLink
-                                    key={g.id}
-                                    to={buildPath.game(g.id)}
-                                    className={({ isActive }) =>
-                                        cn(
-                                            'px-3 py-2 rounded-md text-sm flex items-center justify-between transition-colors',
-                                            isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100',
-                                        )
-                                    }
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <span className="w-2 h-2 rounded-full bg-slate-300" />
-                                        Партия #{g.id}
-                                    </span>
-                                    <span className="text-[10px] uppercase text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
-                                        {g.size}×{g.size}
-                                    </span>
-                                </NavLink>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                <div className="mt-auto pt-4 border-t border-slate-100">
-                    <div className="text-xs text-slate-500 px-3 mb-2">
-                    </div>
-                    <button
-                        onClick={handleLogout}
-                        className="w-full text-left px-3 py-2 rounded-md text-sm text-red-600 hover:bg-red-50 transition-colors"
+                {NAV.map((item) => (
+                    <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end
+                        className={({ isActive }) =>
+                            cn(
+                                'px-3 py-2 rounded-md text-sm transition-colors',
+                                isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100',
+                            )
+                        }
                     >
-                        Выйти
-                    </button>
-                </div>
-            </aside>
+                        {item.label}
+                    </NavLink>
+                ))}
 
-            <main className="flex-1 p-8 overflow-y-auto h-screen">
+                <div className="mt-auto text-xs text-slate-500 pt-4">
+
+                </div>
+                <button
+                    onClick={handleLogout}
+                    className="mt-2 px-3 py-2 rounded-md text-sm bg-red-50 text-red-600 hover:bg-red-100 transition"
+                >
+                    Выйти
+                </button>
+            </aside>
+            <main className="flex-1 p-8">
                 <Outlet />
             </main>
         </div>

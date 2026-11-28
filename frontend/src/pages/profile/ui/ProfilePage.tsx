@@ -1,4 +1,5 @@
-import { useCurrentUser } from '@entities/user/model/useCurrentUser';
+import { useCurrentUser } from '@entities/user/model/useCurrentUser'
+import { PageResult } from '@shared/ui/PageResult';
 
 export function ProfilePage() {
     const { user } = useCurrentUser()

@@ -37,9 +37,6 @@ public class User {
     @Column(name = "role", nullable = false)
     private RoleType role;
 
-    @Column(name = "rating", nullable = false)
-    private int rating = 1000;
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

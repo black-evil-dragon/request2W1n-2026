@@ -1,17 +1,13 @@
-import { useEffect, useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
-
-import { useCurrentUser, useSignInMutation, useSignUpMutation } from '@entities/user'
-
+import { useSignInMutation, useSignUpMutation } from '@entities/user/api'
+import { useCurrentUser } from '@entities/user/model/useCurrentUser'
+import { setAccessToken } from '@shared/utils/localStorage'
 import { ROUTES } from '@shared/config/routes'
 import { cn } from '@shared/lib/cn'
-import { setAccessToken } from '@shared/utils/localStorage'
-
+import { toast } from 'sonner'
 
 type AuthMode = 'signin' | 'signup'
-
-
 
 export function LoginPage() {
     const navigate = useNavigate()
@@ -39,7 +35,7 @@ export function LoginPage() {
         setConfirmPassword('')
     }
 
-    const handleSubmit = async (e: SubmitEvent) => {
+    const handleSubmit = async (e: FormEvent) => {
         e.preventDefault()
 
         if (mode === 'signup' && password !== confirmPassword) {
@@ -54,7 +50,9 @@ export function LoginPage() {
                     ? await signIn(payload).unwrap()
                     : await signUp(payload).unwrap()
 
-            setAccessToken(response.token)
+            // Сохраняем accessToken (например, в Redux store или localStorage)
+            // и обновляем состояние текущего пользователя данными response.user
+            setAccessToken(response.accessToken)
 
             toast.success(
                 mode === 'signin'
@@ -63,6 +61,7 @@ export function LoginPage() {
             )
             navigate(ROUTES.PROFILE, { replace: true })
         } catch (err: unknown) {
+            // Извлекаем сообщение об ошибке из ответа Spring Boot (если есть)
             const errorMessage =
                 (err as { data?: { message?: string } })?.data?.message ||
                 (mode === 'signin'
@@ -75,6 +74,7 @@ export function LoginPage() {
     return (
         <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
             <div className="w-full max-w-sm bg-white p-6 rounded-2xl border border-slate-200 flex flex-col gap-5">
+                {/* Переключатель Вход / Регистрация */}
                 <div
                     role="tablist"
                     className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg"
