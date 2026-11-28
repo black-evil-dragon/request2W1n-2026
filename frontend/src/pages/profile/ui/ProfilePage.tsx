@@ -20,7 +20,6 @@ export function ProfilePage() {
                 />
                 <Row label="ID" value={user.id} />
                 <Row label="Email" value={user.email} />
-                <Row label="Имя" value={user.name} />
             </div>
         </div>
     )
