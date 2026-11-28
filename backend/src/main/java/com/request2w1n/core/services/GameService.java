@@ -1,9 +1,6 @@
 package com.request2w1n.core.services;
 
-import com.request2w1n.core.dto.CreateGameRequest;
-import com.request2w1n.core.dto.GameShortResponse;
-import com.request2w1n.core.dto.GameStateResponse;
-import com.request2w1n.core.dto.MoveRequest;
+import com.request2w1n.core.dto.*;
 import com.request2w1n.core.models.BoardState;
 import com.request2w1n.core.models.Game;
 import com.request2w1n.core.models.User;
@@ -12,14 +9,13 @@ import com.request2w1n.core.models.enums.GameResult;
 import com.request2w1n.core.models.enums.GameStatus;
 import com.request2w1n.core.models.enums.PlayerColor;
 import com.request2w1n.core.repositories.GameRepository;
+import com.request2w1n.core.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Random;
+import java.util.*;
 import java.util.stream.IntStream;
 
 /**
@@ -45,6 +41,8 @@ public class GameService {
     private static final Random RANDOM = new Random();
 
     private final GameRepository gameRepository;
+    private final UserRepository userRepository;
+
     private final CurrentUserService currentUserService;
     private final PolygonValidationService polygonValidationService;
 
@@ -85,9 +83,37 @@ public class GameService {
      * Лобби: открытые ONLINE-игры.
      */
     @Transactional(readOnly = true)
-    public List<GameShortResponse> waiting() {
+    public List<GameShortResponse> waiting(Long userId) {
+        int myRating = currentUserService.getById(userId).getRating();
+
         return gameRepository.findByStatusOrderByCreatedAtDesc(GameStatus.WAITING).stream()
+            .sorted(Comparator.comparingInt((Game game) -> ratingGap(game, myRating)))
             .map(GameShortResponse::from)
+            .toList();
+    }
+
+    // нахождение игры по рейтингу
+    public GameStateResponse matchmaking(CreateGameRequest request, long userId){
+        Game best = gameRepository.findByStatusOrderByCreatedAtDesc(GameStatus.WAITING).stream()
+            .filter(game -> game.getSize() == request.size())
+            .filter(game -> !Objects.equals(userId, idOf(game.getBlackPlayer())))
+            .min(Comparator.comparingInt((Game game) -> ratingGap(game, ratingOf(userId))))
+            .orElse(null);
+
+        if (best == null){
+            // Вне зависимости от запроса с фронта, кидаем в онлайн-мод
+            CreateGameRequest online = new CreateGameRequest(request.size(), GameMode.ONLINE);
+            return create(online, userId);
+        }
+        return join(best.getId(), userId);
+    }
+
+    // todo проверить работоспособность
+    // доска лидеров
+    @Transactional(readOnly = true)
+    public List<LeaderboardEntryResponse> leaderboard(){
+        return userRepository.findAllByOrderByRatingDesc(PageRequest.of(0, 20)).stream()
+            .map(LeaderboardEntryResponse::from)
             .toList();
     }
 
@@ -128,6 +154,15 @@ public class GameService {
     @Transactional(readOnly = true)
     public GameStateResponse get(Long gameId) {
         return GameStateResponse.from(getGame(gameId));
+    }
+
+    // * ======================== GET /api/games/my ========================
+
+    @Transactional(readOnly = true)
+    public List<GameStateResponse> myActiveGames(Long userId) {
+        return gameRepository.findActiveByUserId(userId).stream()
+            .map(GameStateResponse::from)
+            .toList();
     }
 
     // * ======================== POST /api/games/{id}/move ========================
@@ -376,6 +411,12 @@ public class GameService {
         } else {
             game.setWinner(GameResult.DRAW);
         }
+
+        if (game.getMode() == GameMode.ONLINE
+            && game.getBlackPlayer() != null
+            && game.getRedPlayer() != null) {
+            applyElo(game);
+        }
     }
 
     // * ======================== Доступ ========================
@@ -402,8 +443,43 @@ public class GameService {
         return null;
     }
 
+    private int ratingGap(Game game, int myRating) {
+        User creator = game.getBlackPlayer() != null ? game.getBlackPlayer() : game.getRedPlayer();
+        if (creator == null) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.abs(creator.getRating() - myRating);
+    }
+
+    private void applyElo(Game game) {
+        User black = game.getBlackPlayer();
+        User red = game.getRedPlayer();
+
+        int ratingA = black.getRating();
+        int ratingB = red.getRating();
+
+        // шанс на победу
+        double expectedBlack = 1.0 / (1.0 + Math.pow(10.0, (ratingB - ratingA) / 400.0));
+        double expectedRed = 1.0 - expectedBlack;
+
+        double scoreBlack = switch (game.getWinner()) {
+            case BLACK -> 1.0;
+            case RED -> 0.0;
+            case DRAW -> 0.5;
+        };
+        double scoreRed = 1.0 - scoreBlack;
+
+        // 30 - стандартная ставка
+        black.setRating(Math.max(0, ratingA + (int) Math.round(30 * (scoreBlack - expectedBlack))));
+        red.setRating(Math.max(0, ratingB + (int) Math.round(30 * (scoreRed - expectedRed))));
+    }
+
     private Long idOf(User user) {
         return user == null ? null : user.getId();
+    }
+
+    private int ratingOf(Long userId) {
+        return currentUserService.getById(userId).getRating();
     }
 
     private Game getGame(Long gameId) {

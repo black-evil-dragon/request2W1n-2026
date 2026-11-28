@@ -35,8 +35,26 @@ public class GameController {
     /// # GET `/api/games/waiting`
     /// Лобби: открытые игры, ожидающие второго игрока.
     @GetMapping("/waiting")
-    public List<GameShortResponse> waiting() {
-        return gameService.waiting();
+    public List<GameShortResponse> waiting(
+        @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return gameService.waiting(principal.id());
+    }
+
+    @PostMapping("/matchmaking")
+    public GameStateResponse matchmaking(
+        @Valid @RequestBody CreateGameRequest request,
+        @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return gameService.matchmaking(request, principal.id());
+    }
+
+    /// # GET `/api/games/my`
+    /// Показывает активные игры игрока
+    @GetMapping("/my")
+    public List<GameStateResponse> myGames(
+        @AuthenticationPrincipal UserPrincipal principal) {
+        return gameService.myActiveGames(principal.id());
     }
 
     /// # POST `/api/games/{id}/join`
