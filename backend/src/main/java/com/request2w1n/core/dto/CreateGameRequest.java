@@ -17,5 +17,4 @@ public record CreateGameRequest(
 
     @NotNull(message = "Режим игры обязателен")
     GameMode mode
-) {
-}
+) {}

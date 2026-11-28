@@ -16,6 +16,7 @@ public record GameShortResponse(
     GameMode mode,
     Long creatorId,
     String creatorEmail,
+    int creatorRating,
     LocalDateTime createdAt
 ) {
     public static GameShortResponse from(Game game) {
@@ -26,6 +27,7 @@ public record GameShortResponse(
             game.getMode(),
             creator == null ? null : creator.getId(),
             creator == null ? null : creator.getEmail(),
+            creator == null ? 1000 : creator.getRating(),
             game.getCreatedAt()
         );
     }
