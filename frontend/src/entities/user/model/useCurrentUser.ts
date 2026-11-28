@@ -5,12 +5,10 @@ import { selectGetMeState } from './selectors'
 export function useCurrentUser() {
   const queryState = useAppSelector(selectGetMeState)
 
-  const shouldSkip = queryState.status === 'uninitialized'
-
-  const query = useGetMeQuery(undefined, { skip: shouldSkip })
+  const query = useGetMeQuery()
 
   return {
-    user: query.data ?? null,
+    user: query.data?.user ?? null,
     isAuthenticated: !!query.data,
     isLoading: query.isLoading || query.isFetching,
     isError: query.isError,

@@ -1,0 +1,49 @@
+import { API, GAME_API } from '@shared/api'
+import type { CreateGameRequest, Game, ListGamesParams, MoveRequest } from '../model/types'
+
+export const gameApi = API.injectEndpoints({
+    endpoints: (build) => ({
+        listGames: build.query<Game[], ListGamesParams | void>({
+            query: (params) => ({
+                url: GAME_API.LIST,
+                params: params || undefined,
+            }),
+            providesTags: ['GameList'],
+        }),
+
+        getGame: build.query<Game, number>({
+            query: (id) => GAME_API.GET_BY_ID(id),
+            providesTags: (_r, _e, id) => [{ type: 'Game', id }],
+        }),
+
+        createGame: build.mutation<Game, CreateGameRequest>({
+            query: (body) => ({ url: GAME_API.CREATE, method: 'POST', body }),
+            invalidatesTags: ['GameList'],
+        }),
+
+        joinGame: build.mutation<Game, number>({
+            query: (id) => ({ url: GAME_API.JOIN(id), method: 'POST' }),
+            invalidatesTags: (_r, _e, id) => ['GameList', { type: 'Game', id }],
+        }),
+
+        makeMove: build.mutation<Game, { id: number; move: MoveRequest }>({
+            query: ({ id, move }) => ({ url: GAME_API.MOVE(id), method: 'POST', body: move }),
+            invalidatesTags: (_r, _e, { id }) => [{ type: 'Game', id }],
+        }),
+
+        finishGame: build.mutation<Game, number>({
+            query: (id) => ({ url: GAME_API.FINISH(id), method: 'POST' }),
+            invalidatesTags: (_r, _e, id) => ['GameList', { type: 'Game', id }],
+        }),
+    }),
+    overrideExisting: false,
+})
+
+export const {
+    useListGamesQuery,
+    useGetGameQuery,
+    useCreateGameMutation,
+    useJoinGameMutation,
+    useMakeMoveMutation,
+    useFinishGameMutation,
+} = gameApi
