@@ -24,6 +24,7 @@ services:
 
     volumes:
       - './nginx/nginx.dev.conf:/etc/nginx/nginx.conf'
+      - ./landing:/usr/share/nginx/landing:ro
 
     networks:
       - request2w1n-network-dev
