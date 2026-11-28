@@ -4,10 +4,23 @@ import { useGameHistoryQuery, type GameHistoryEntry } from '@entities/game'
 import { useCurrentUser } from '@entities/user/model/useCurrentUser'
 import { buildPath } from '@shared/config/routes'
 
+const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
+
+function opponent(game: GameHistoryEntry, userId: number) {
+    switch (game.mode) {
+        case 'DEMO': return 'Два бота'
+        case 'BOT': return 'Компьютер'
+        case 'LOCAL': return 'За одним ПК'
+        case 'ONLINE': return (game.blackPlayerId === userId ? game.redPlayerEmail : game.blackPlayerEmail)
+            ?? (game.status === 'WAITING' ? 'Ещё не присоединился' : '—')
+    }
+}
+
 function result(game: GameHistoryEntry, userId: number) {
     const color = game.blackPlayerId === userId ? 'BLACK' : 'RED'
     if (game.status === 'WAITING') return { text: 'Ожидание', style: 'text-slate-600' }
     if (game.status === 'IN_PROGRESS') return { text: 'В игре', style: 'text-slate-600' }
+    if (game.mode === 'DEMO') return { text: 'Демонстрация', style: 'text-slate-600' }
     if (game.leftBy === color) return { text: 'Покинута', style: 'text-orange-700' }
     if (game.winner === 'DRAW') return { text: 'Ничья', style: 'text-slate-600' }
     if (!game.winner) return { text: 'Отменена', style: 'text-slate-600' }
@@ -26,7 +39,7 @@ export function ProfilePage() {
     if (!user) return null
 
     return (
-        <div className="max-w-3xl flex flex-col gap-4">
+        <div className="max-w-5xl flex flex-col gap-4">
             <h1 className="text-2xl font-semibold">Профиль</h1>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-3">
@@ -49,13 +62,26 @@ export function ProfilePage() {
                 {history && history.games.length > 0 && <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                         <thead className="border-b text-slate-600">
-                            <tr><th className="py-2 pr-3">ID</th><th className="pr-3">Результат</th><th className="pr-3">Поле</th><th className="sr-only">Действие</th></tr>
+                            <tr>
+                                <th className="py-2 pr-3">ID</th>
+                                <th className="pr-3">Дата и время</th>
+                                <th className="pr-3">Соперник</th>
+                                <th className="pr-3">Результат</th>
+                                <th className="pr-3">Поле</th>
+                                <th className="sr-only">Действие</th>
+                            </tr>
                         </thead>
                         <tbody>
                             {history.games.map(game => {
                                 const outcome = result(game, Number(user.id))
                                 return <tr key={game.id} className="border-b border-slate-100 last:border-0">
                                     <td className="py-3 pr-3">#{game.id}</td>
+                                    <td className="whitespace-nowrap pr-3">
+                                        {game.createdAt
+                                            ? <time dateTime={game.createdAt}>{dateFormat.format(new Date(game.createdAt))}</time>
+                                            : '—'}
+                                    </td>
+                                    <td className="break-all pr-3">{opponent(game, Number(user.id))}</td>
                                     <td className={`pr-3 font-medium ${outcome.style}`}>{outcome.text}</td>
                                     <td className="pr-3">{game.size}×{game.size}</td>
                                     <td className="text-right">

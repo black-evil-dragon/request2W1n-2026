@@ -89,6 +89,10 @@ public class Game {
     @Column(name = "bot_difficulty", length = 8)
     private BotDifficulty botDifficulty;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "black_bot_difficulty", length = 8)
+    private BotDifficulty blackBotDifficulty;
+
     @Column(name = "extra_turn", nullable = false)
     private boolean extraTurn;
 

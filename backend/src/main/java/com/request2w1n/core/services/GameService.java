@@ -81,10 +81,16 @@ public class GameService {
         game.setBoardState(BoardState.empty());
         game.setCurrentTurn(firstTurn(request));
         game.setTreasures(generateTreasures(game.getSize(), Objects.requireNonNullElse(request.bonusPointsCount(), 0)));
-        game.setTurnTime(Objects.requireNonNullElse(request.turnTime(), TurnTime.UNLIMITED));
+        game.setTurnTime(request.mode() == GameMode.DEMO ? TurnTime.UNLIMITED
+                : Objects.requireNonNullElse(request.turnTime(), TurnTime.UNLIMITED));
         game.setReplayEnabled(true);
 
-        if (request.mode() == GameMode.BOT) {
+        if (request.mode() == GameMode.DEMO) {
+            game.setStatus(GameStatus.IN_PROGRESS);
+            game.setBlackPlayer(creator);
+            game.setBlackBotDifficulty(Objects.requireNonNullElse(request.blackBotDifficulty(), BotDifficulty.MEDIUM));
+            game.setBotDifficulty(Objects.requireNonNullElse(request.botDifficulty(), BotDifficulty.MAX));
+        } else if (request.mode() == GameMode.BOT) {
             game.setStatus(GameStatus.IN_PROGRESS);
             game.setBlackPlayer(creator);
             game.setBotDifficulty(request.botDifficulty() == null ? BotDifficulty.MEDIUM : request.botDifficulty());
@@ -187,13 +193,15 @@ public class GameService {
 
     public GameStateResponse setDifficulty(Long gameId, Long userId, BotDifficulty difficulty) {
         Game game = ownedBotGame(gameId, userId);
+        if (game.getMode() != GameMode.BOT) throw ApiException.badRequest("Стратегии демопартии задаются при создании");
         game.setBotDifficulty(difficulty);
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
     }
 
     public BotTurnResponse botTurn(Long gameId, Long userId, Long version) {
         Game game = ownedBotGame(gameId, userId);
-        if (game.getCurrentTurn() != PlayerColor.RED || !Objects.equals(game.getVersion(), version)) {
+        if ((game.getMode() == GameMode.BOT && game.getCurrentTurn() != PlayerColor.RED) ||
+                !Objects.equals(game.getVersion(), version)) {
             throw new ApiException(HttpStatus.CONFLICT, "STALE_BOT_TURN", "Позиция уже изменилась");
         }
         requireTimeRemaining(game);
@@ -231,23 +239,27 @@ public class GameService {
     }
 
     private BotMovePlanner.Candidate chooseBotMove(Game game, long seed) {
-        var moves = botPlanner.candidates(game.getBoardState(), game.getSize(),
-                PlayerColor.RED, game.getBotDifficulty(), seed, game.getTreasures());
+        PlayerColor color = game.getCurrentTurn();
+        BotDifficulty difficulty = color == PlayerColor.BLACK ? game.getBlackBotDifficulty() : game.getBotDifficulty();
+        var moves = botPlanner.candidates(game.getBoardState(), game.getSize(), color, difficulty, seed, game.getTreasures());
         if (moves.isEmpty()) {
-            var boundary = moveAvailability.findWall(game.getBoardState(), game.getSize(), PlayerColor.RED);
-            var wall = botPlanner.wallOnly(game.getBoardState(), game.getSize(), PlayerColor.RED, boundary,
+            var boundary = moveAvailability.findWall(game.getBoardState(), game.getSize(), color);
+            var wall = botPlanner.wallOnly(game.getBoardState(), game.getSize(), color, boundary,
                     game.getTreasures());
             if (wall == null) throw ApiException.badRequest("У компьютера нет разрешённых ходов");
             moves = List.of(wall);
         }
-        var request = botPlanner.request(moves, game.getBotDifficulty(), seed, game.getRedScore(), game.getBlackScore());
+        boolean red = color == PlayerColor.RED;
+        var request = botPlanner.request(moves, difficulty, seed,
+                red ? game.getRedScore() : game.getBlackScore(), red ? game.getBlackScore() : game.getRedScore());
         String choice = botClient.choose(request).choiceId();
         return moves.stream().filter(move -> move.option().id().equals(choice)).findFirst().orElseThrow();
     }
 
     private Game ownedBotGame(Long gameId, Long userId) {
         Game game = getGameForUpdate(gameId);
-        if (game.getMode() != GameMode.BOT || !Objects.equals(userId, idOf(game.getBlackPlayer()))) {
+        if ((game.getMode() != GameMode.BOT && game.getMode() != GameMode.DEMO) ||
+                !Objects.equals(userId, idOf(game.getBlackPlayer()))) {
             throw ApiException.forbidden("Управлять ботом может только участник этой партии");
         }
         if (game.getStatus() != GameStatus.IN_PROGRESS) {
@@ -375,6 +387,7 @@ public class GameService {
         requireParticipant(game, userId);
         if (game.getStatus() == GameStatus.FINISHED) return GameStateResponse.from(game);
         if (game.getStatus() == GameStatus.WAITING) return finish(id, userId);
+        if (game.getMode() == GameMode.DEMO) return finish(id, userId);
 
         PlayerColor leavingColor = colorOf(game, userId);
         game.setLeftBy(leavingColor);
@@ -424,7 +437,7 @@ public class GameService {
             return GameStateResponse.from(gameRepository.saveAndFlush(game));
         }
 
-        if (game.getMode() == GameMode.LOCAL) {
+        if (game.getMode() == GameMode.LOCAL || game.getMode() == GameMode.DEMO) {
             if (!Objects.equals(userId, idOf(game.getBlackPlayer()))) {
                 throw ApiException.forbidden("Завершить локальную игру может только её создатель");
             }
@@ -535,6 +548,7 @@ public class GameService {
      * ONLINE — только тот, чей сейчас цвет.
      */
     private boolean canMove(Game game, Long userId) {
+        if (game.getMode() == GameMode.DEMO) return false;
         if (game.getMode() == GameMode.LOCAL) {
             return Objects.equals(userId, idOf(game.getBlackPlayer()));
         }

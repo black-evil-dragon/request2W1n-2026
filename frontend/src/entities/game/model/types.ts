@@ -1,7 +1,7 @@
 import type { User } from '@entities/user/model/types'
 
 export type Color = 'BLACK' | 'RED'
-export type GameMode = 'LOCAL' | 'ONLINE' | 'BOT'
+export type GameMode = 'LOCAL' | 'ONLINE' | 'BOT' | 'DEMO'
 export type BotDifficulty = 'EASY' | 'MEDIUM' | 'MAX'
 export type DemoPosition = 'capture' | 'block'
 export type GameStatus = 'WAITING' | 'IN_PROGRESS' | 'FINISHED'
@@ -18,6 +18,7 @@ export const gameModeLabels: Record<GameMode, string> = {
     LOCAL: 'Локально',
     ONLINE: 'Онлайн',
     BOT: 'Против компьютера',
+    DEMO: 'Бот против бота',
 }
 
 export interface Point {
@@ -51,6 +52,7 @@ export interface Game {
     redScore: number
     winner: Color | 'DRAW' | null
     botDifficulty: BotDifficulty | null
+    blackBotDifficulty: BotDifficulty | null
     version: number
     finishOfferedBy: Color | null
     turnTime: TurnTime
@@ -78,13 +80,15 @@ export interface CreateGameRequest {
     size: number
     mode: GameMode
     botDifficulty?: BotDifficulty
+    blackBotDifficulty?: BotDifficulty
     turnTime?: TurnTime
     bonusPointsCount?: number
     firstPlayer?: FirstPlayer
 }
 
 export type GameHistoryEntry = Pick<Game,
-    'id' | 'size' | 'status' | 'winner' | 'leftBy' | 'blackPlayerId' | 'redPlayerId'>
+    'id' | 'size' | 'mode' | 'status' | 'winner' | 'leftBy' | 'blackPlayerId' | 'redPlayerId' |
+    'blackPlayerEmail' | 'redPlayerEmail' | 'createdAt'>
 
 export interface GameHistoryPage {
     games: GameHistoryEntry[]
@@ -118,6 +122,7 @@ export interface ListGamesParams {
 
 export function getMyColor(game: Game, user: User | null): Color | null {
     if (!user) return null
+    if (game.mode === 'DEMO') return null
     if (game.mode === 'LOCAL') return game.blackPlayerId === Number(user.id) ? game.currentTurn : null
     if (game.blackPlayerId === Number(user.id)) return 'BLACK'
     if (game.redPlayerId === Number(user.id)) return 'RED'

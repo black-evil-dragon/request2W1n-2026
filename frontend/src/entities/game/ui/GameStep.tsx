@@ -24,7 +24,9 @@ export const GameStep = ({ game, isMyTurn, myColor }: GameStepProps) => {
                             : game.winner === 'DRAW'
                                 ? 'Ничья'
                                 : `Победили ${game.winner === 'BLACK' ? 'чёрные' : 'красные'}`
-                        : isMyTurn
+                        : game.mode === 'DEMO'
+                            ? (game.currentTurn === 'BLACK' ? 'Ход чёрного бота' : 'Ход красного бота')
+                            : isMyTurn
                             ? 'Твой ход'
                             : 'Ход соперника'}
                 </span>

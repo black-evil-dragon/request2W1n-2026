@@ -16,13 +16,13 @@ export const GameSidebarCard = ({ game }: { game: Game }) => {
                 <div className="flex justify-between items-center">
                     <span className="text-slate-500">Чёрные</span>
                     <span className="font-medium truncate max-w-[140px]">
-                        {game.blackPlayerEmail ?? '—'}
+                        {game.mode === 'DEMO' ? 'Компьютер' : game.blackPlayerEmail ?? '—'}
                     </span>
                 </div>
                 <div className="flex justify-between items-center">
                     <span className="text-slate-500">Красные</span>
                     <span className="font-medium truncate max-w-[140px]">
-                        {game.mode === 'BOT' ? 'Компьютер' : game.redPlayerEmail ?? '—'}
+                        {game.mode === 'BOT' || game.mode === 'DEMO' ? 'Компьютер' : game.redPlayerEmail ?? '—'}
                     </span>
                 </div>
             </div>

@@ -88,7 +88,7 @@ export function LobbyPage() {
             />
 
             {/* Таблица игр */}
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto shadow-sm">
                 {isLoading && <div className="p-6 text-sm text-slate-500">Загрузка...</div>}
                 {isError && <div className="p-6 text-sm text-red-600">Не удалось загрузить список</div>}
                 {!isLoading && !isError && games.length === 0 && (
@@ -103,7 +103,7 @@ export function LobbyPage() {
                                 <th className="px-4 py-3 font-medium">Красные</th>
                                 <th className="px-4 py-3 font-medium">Поле</th>
                                 <th className="px-4 py-3 font-medium">Режим</th>
-                                <th className="px-4 py-3 font-medium">Статус</th>
+                                <th className="min-w-36 whitespace-nowrap px-4 py-3 font-medium">Статус</th>
                                 <th className="px-4 py-3" />
                             </tr>
                         </thead>
@@ -117,13 +117,13 @@ export function LobbyPage() {
                                 return (
                                     <tr key={g.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/50">
                                         <td className="px-4 py-3 text-slate-400">#{g.id}</td>
-                                        <td className="px-4 py-3">{g.blackPlayerEmail ?? '—'}</td>
-                                        <td className="px-4 py-3">{g.mode === 'BOT' ? 'Компьютер' : g.redPlayerEmail ?? '—'}</td>
+                                        <td className="px-4 py-3">{g.mode === 'DEMO' ? 'Компьютер' : g.blackPlayerEmail ?? '—'}</td>
+                                        <td className="px-4 py-3">{g.mode === 'BOT' || g.mode === 'DEMO' ? 'Компьютер' : g.redPlayerEmail ?? '—'}</td>
                                         <td className="px-4 py-3 text-slate-500">
                                             {g.size}×{g.size}
                                         </td>
                                         <td className="px-4 py-3 text-slate-500">{gameModeLabels[g.mode]}</td>
-                                        <td className="px-4 py-3">
+                                        <td className="whitespace-nowrap px-4 py-3">
                                             <span
                                                 className={
                                                     g.status === 'WAITING'

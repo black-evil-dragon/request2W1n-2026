@@ -14,6 +14,8 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
     const [size, setSize] = useState(10)
     const [mode, setMode] = useState<GameMode>('LOCAL')
     const [difficulty, setDifficulty] = useState<BotDifficulty>('MEDIUM')
+    const [blackDifficulty, setBlackDifficulty] = useState<BotDifficulty>('MEDIUM')
+    const [redDifficulty, setRedDifficulty] = useState<BotDifficulty>('MAX')
     const [turnTime, setTurnTime] = useState<TurnTime>('UNLIMITED')
     const [bonusPointsCount, setBonusPointsCount] = useState<number | ''>(0)
     const [firstPlayer, setFirstPlayer] = useState<FirstPlayer>('RANDOM')
@@ -27,9 +29,10 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
         }
         try {
             const created = await createGame({
-                size, mode, turnTime, bonusPointsCount: bonusPointsCount || 0,
+                size, mode, turnTime: mode === 'DEMO' ? undefined : turnTime, bonusPointsCount: bonusPointsCount || 0,
                 firstPlayer: mode === 'ONLINE' ? undefined : firstPlayer,
-                botDifficulty: mode === 'BOT' ? difficulty : undefined,
+                botDifficulty: mode === 'BOT' ? difficulty : mode === 'DEMO' ? redDifficulty : undefined,
+                blackBotDifficulty: mode === 'DEMO' ? blackDifficulty : undefined,
             }).unwrap()
 
             dialog.current?.close()
@@ -66,7 +69,7 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
                     />
                 </label>
 
-                <label className="flex flex-col gap-1 text-sm">
+                {mode !== 'DEMO' && <label className="flex flex-col gap-1 text-sm">
                     <span className="text-slate-500">Время на ход</span>
                     <select value={turnTime} onChange={e => setTurnTime(e.target.value as TurnTime)}
                         className="rounded-md border bg-white px-3 py-2">
@@ -75,7 +78,7 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
                         <option value="LONG">Долгая игра · 60 сек</option>
                         <option value="UNLIMITED">Без времени</option>
                     </select>
-                </label>
+                </label>}
 
                 <label className="flex flex-col gap-1 text-sm">
                     <span className="text-slate-500">Режим</span>
@@ -91,6 +94,7 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
                         <option value="ONLINE">Онлайн</option>
                         <option value="LOCAL">Локально (за одним ПК)</option>
                         <option value="BOT">Против компьютера</option>
+                        <option value="DEMO">Бот против бота</option>
                     </select>
                 </label>
 
@@ -115,6 +119,12 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
                 {mode === 'BOT' && (
                     <BotDifficultySelect value={difficulty} onChange={setDifficulty} disabled={creating} />
                 )}
+                {mode === 'DEMO' && <div className="grid grid-cols-2 gap-3">
+                    <BotDifficultySelect value={blackDifficulty} onChange={setBlackDifficulty}
+                        disabled={creating} label="Стратегия чёрных" />
+                    <BotDifficultySelect value={redDifficulty} onChange={setRedDifficulty}
+                        disabled={creating} label="Стратегия красных" />
+                </div>}
 
                 <div className="flex justify-end gap-2">
                     <button type="button" disabled={creating} onClick={() => dialog.current?.close()}

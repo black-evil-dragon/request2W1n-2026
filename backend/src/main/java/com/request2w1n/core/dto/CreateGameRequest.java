@@ -23,6 +23,7 @@ public record CreateGameRequest(
     BotDifficulty botDifficulty,
     TurnTime turnTime,
     @Min(0) @Max(10) Integer bonusPointsCount,
-    FirstPlayer firstPlayer
+    FirstPlayer firstPlayer,
+    BotDifficulty blackBotDifficulty
 ) {
 }

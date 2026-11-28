@@ -4,8 +4,11 @@ import static com.request2w1n.core.models.enums.PlayerColor.*;
 import static com.request2w1n.core.services.GameFixtures.*;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 import com.request2w1n.core.models.*;
+import com.request2w1n.core.dto.bot.BotDecision;
 import com.request2w1n.core.models.BoardState.*;
 import com.request2w1n.core.models.enums.*;
 import com.request2w1n.core.repositories.GameRepository;
@@ -16,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import tools.jackson.databind.*;
 
@@ -31,6 +35,7 @@ class GameApiIT {
     @Autowired ObjectMapper json;
     @Autowired GameRepository games;
     @Autowired GameService service;
+    @MockitoBean BotClient bot;
     @LocalServerPort int port;
     final HttpClient http = HttpClient.newHttpClient();
 
@@ -290,6 +295,62 @@ class GameApiIT {
         assertEquals(1029, ranks.get(0).path("rating").asInt());
         assertEquals(loser.id(), ranks.get(1).path("id").asLong());
         assertEquals(971, ranks.get(1).path("rating").asInt());
+    }
+
+    @Test
+    void historyShowsWhenAndAgainstWhomTheOnlineGameWasPlayed() throws Exception {
+        var owner = user("owner");
+        var opponent = user("opponent");
+        var room = create(owner, "ONLINE", 4);
+        String path = "/api/games/" + id(room);
+        var joined = call(opponent, "POST", path + "/join", null).body();
+        assertEquals(200, call(owner, "POST", path + "/leave", null).status());
+        for (var player : List.of(owner, opponent)) {
+            var entries = call(player, "GET", "/api/games/history", null).body().path("games");
+            var item = entries.get(0);
+            assertEquals(id(room), item.path("id").asLong());
+            assertEquals(joined.path("createdAt").asString(), item.path("createdAt").asString());
+            assertEquals("ONLINE", item.path("mode").asString());
+            assertEquals(joined.path("blackPlayerEmail"), item.path("blackPlayerEmail"));
+            assertEquals(joined.path("redPlayerEmail"), item.path("redPlayerEmail"));
+            assertEquals("FINISHED", item.path("status").asString());
+        }
+    }
+
+    @Test
+    void playsDemoForBothColorsUsingTheirChosenStrategiesAndKeepsAReplay() throws Exception {
+        var owner = user("owner");
+        var other = user("other");
+        var strategies = new ArrayList<String>();
+        when(bot.choose(any())).thenAnswer(invocation -> {
+            com.request2w1n.core.dto.bot.BotChoiceRequest request = invocation.getArgument(0);
+            strategies.add(request.difficulty());
+            return new BotDecision(request.options().getFirst().id(), 0);
+        });
+        var created = call(owner, "POST", "/api/games", Map.of("mode", "DEMO", "size", 4,
+                "firstPlayer", "BLACK", "blackBotDifficulty", "EASY", "botDifficulty", "MAX", "turnTime", "FAST"));
+        assertEquals(200, created.status());
+        var start = created.body();
+        assertEquals("EASY", start.path("blackBotDifficulty").asString());
+        assertEquals("MAX", start.path("botDifficulty").asString());
+        assertTrue(start.path("turnDeadline").isNull());
+        String path = "/api/games/" + id(start);
+        assertEquals(400, call(owner, "POST", path + "/move", Map.of("x", 0, "y", 0)).status());
+        long version = start.path("version").asLong();
+        assertEquals(403, call(other, "POST", path + "/bot/turn", Map.of("version", version)).status());
+        var black = call(owner, "POST", path + "/bot/turn", Map.of("version", version));
+        assertEquals(200, black.status());
+        assertEquals("BLACK", black.body().path("game").path("points").get(0).path("color").asString());
+        assertEquals(409, call(owner, "POST", path + "/bot/turn", Map.of("version", version)).status());
+        var red = call(owner, "POST", path + "/bot/turn",
+                Map.of("version", black.body().path("game").path("version").asLong()));
+        assertEquals(200, red.status());
+        assertEquals("RED", red.body().path("game").path("points").get(1).path("color").asString());
+        assertEquals(List.of("EASY", "MAX"), strategies);
+        assertEquals(200, call(owner, "POST", path + "/finish", null).status());
+        var replay = call(owner, "GET", path + "/replay", null);
+        assertEquals(200, replay.status());
+        assertEquals(2, replay.body().path("totalTurns").asInt());
     }
 
     @Test

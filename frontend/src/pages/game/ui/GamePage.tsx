@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
@@ -8,7 +8,7 @@ import { useCurrentUser } from '@entities/user/model/useCurrentUser'
 import { ROUTES } from '@shared/config/routes'
 import { cn } from '@shared/lib/cn'
 import { Board } from '@entities/game/ui/Board'
-import { BotDifficultySelect } from '@entities/game/ui/BotDifficultySelect'
+import { BotDifficultySelect, botDifficultyLabels } from '@entities/game/ui/BotDifficultySelect'
 import type { BotDifficulty, BotTurn, Game } from '@entities/game/model/types'
 import { GameSidebarCard, GameStatisticsCard, GameStep } from '@entities/game'
 import { GameReplayControls, useGameReplay } from './GameReplayControls'
@@ -33,20 +33,29 @@ const GameContent = ({ game }: { game: Game }) => {
     const [playBot, { isLoading: botPlaying }] = usePlayBotTurnMutation()
     const [changeDifficulty, { isLoading: difficultyChanging }] = useSetBotDifficultyMutation()
     const [botResult, setBotResult] = useState<BotTurn | null>(null)
+    const lastBotVersion = useRef(-1)
     const [failedVersion, setFailedVersion] = useState<number | null>(null)
-    const botTurn = game.mode === 'BOT' && status === 'IN_PROGRESS' && game.currentTurn === 'RED'
-        && game.blackPlayerId === Number(user?.id) && seconds !== 0
+    const [demoPlaying, setDemoPlaying] = useState(false)
+    const [demoSpeed, setDemoSpeed] = useState(750)
+    const demo = game.mode === 'DEMO'
+    const botTurn = status === 'IN_PROGRESS' && participant && seconds !== 0 &&
+        (demo ? demoPlaying : game.mode === 'BOT' && game.currentTurn === 'RED')
     const { id, version } = game
+    const delay = demo ? demoSpeed : 550
 
     useEffect(() => {
-        if (!botTurn || difficultyChanging || failedVersion === version) return
+        if (!botTurn || botPlaying || difficultyChanging || failedVersion === version ||
+            lastBotVersion.current > version) return
         const timer = window.setTimeout(() => {
             void playBot({ id, version }).unwrap()
-                .then(setBotResult)
+                .then(result => {
+                    lastBotVersion.current = result.game.version
+                    setBotResult(result)
+                })
                 .catch(() => setFailedVersion(version))
-        }, 550)
+        }, delay)
         return () => window.clearTimeout(timer)
-    }, [botTurn, id, version, playBot, difficultyChanging, failedVersion])
+    }, [botTurn, botPlaying, id, version, playBot, difficultyChanging, failedVersion, delay])
 
     useEffect(() => {
         if (!botResult || botResult.game.version !== version ||
@@ -126,6 +135,33 @@ const GameContent = ({ game }: { game: Game }) => {
                 </div>
             </div>}
 
+            {demo && <section aria-label="Управление демонстрацией"
+                className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+                {game.blackBotDifficulty && <p>Чёрные · {botDifficultyLabels[game.blackBotDifficulty]}</p>}
+                {game.botDifficulty && <p>Красные · {botDifficultyLabels[game.botDifficulty]}</p>}
+                {participant && status === 'IN_PROGRESS' && <>
+                    <label className="flex flex-col gap-1">
+                        Скорость демонстрации
+                        <select value={demoSpeed} onChange={event => setDemoSpeed(Number(event.target.value))}
+                            className="rounded-md border bg-white px-3 py-2">
+                            <option value={250}>Быстро · 0,25 сек</option>
+                            <option value={750}>Обычно · 0,75 сек</option>
+                            <option value={1500}>Медленно · 1,5 сек</option>
+                            <option value={3000}>Для объяснения · 3 сек</option>
+                        </select>
+                    </label>
+                    <button type="button" className="rounded-md bg-slate-900 px-3 py-2 text-white"
+                        onClick={() => {
+                            setFailedVersion(null)
+                            setDemoPlaying(!demoPlaying || failedVersion === version)
+                        }}>
+                        {failedVersion === version ? 'Повторить ход' : demoPlaying ? 'Пауза'
+                            : game.turnNumber === 0 ? 'Запустить демонстрацию' : 'Продолжить демонстрацию'}
+                    </button>
+                    {failedVersion === version && <p role="alert" className="text-red-700">Не удалось сделать ход бота.</p>}
+                </>}
+            </section>}
+
             {status !== 'WAITING' && <GameStep game={game} isMyTurn={isMyTurn} myColor={myColor} />}
 
             {status === 'FINISHED' && participant && (
@@ -136,7 +172,7 @@ const GameContent = ({ game }: { game: Game }) => {
                     </p>
             )}
 
-            {status === 'IN_PROGRESS' && <p className="text-sm text-slate-600">
+            {status === 'IN_PROGRESS' && !demo && <p className="text-sm text-slate-600">
                 Нажмите на свободный узел, затем повторите нажатие, чтобы поставить точку. Для стены обойдите свои точки и вернитесь к началу.
             </p>}
 
@@ -147,13 +183,13 @@ const GameContent = ({ game }: { game: Game }) => {
             </p>}
 
             <div className="mt-auto flex flex-col gap-2">
-                <button
+                {!demo && <button
                     onClick={reset}
                     disabled={!canReset}
                     className="px-4 py-2 text-sm border border-slate-200 rounded-md hover:bg-slate-100 disabled:opacity-40 transition"
                 >
                     Отменить ход
-                </button>
+                </button>}
                 <button
                     onClick={handleFinish}
                     disabled={game.status === 'FINISHED' || !participant}
@@ -164,7 +200,7 @@ const GameContent = ({ game }: { game: Game }) => {
                 >
                     {status === 'WAITING' ? 'Отменить комнату' : 'Завершить партию'}
                 </button>
-                {status === 'IN_PROGRESS' && participant && <button
+                {status === 'IN_PROGRESS' && participant && !demo && <button
                     type="button"
                     onClick={handleLeave}
                     disabled={leaving}
