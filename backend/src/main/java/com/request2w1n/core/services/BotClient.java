@@ -22,14 +22,13 @@ public class BotClient {
     private final Validator validator;
 
     public BotClient(
-            RestClient.Builder builder,
             Validator validator,
             @Value("${app.bot.url:http://127.0.0.1:8091}") String url) {
         var factory =
                 new JdkClientHttpRequestFactory(
                         HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build());
         factory.setReadTimeout(Duration.ofSeconds(3));
-        this.client = builder.baseUrl(url).requestFactory(factory).build();
+        this.client = RestClient.builder().baseUrl(url).requestFactory(factory).build();
         this.validator = validator;
     }
 

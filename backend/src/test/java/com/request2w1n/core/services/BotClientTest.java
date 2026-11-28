@@ -11,7 +11,6 @@ import jakarta.validation.ValidatorFactory;
 
 import org.junit.jupiter.api.*;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.client.RestClient;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -44,7 +43,6 @@ class BotClientTest {
         validators = Validation.buildDefaultValidatorFactory();
         client =
                 new BotClient(
-                        RestClient.builder(),
                         validators.getValidator(),
                         "http://127.0.0.1:" + server.getAddress().getPort());
     }
