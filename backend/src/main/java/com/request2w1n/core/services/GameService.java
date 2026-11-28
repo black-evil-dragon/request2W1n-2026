@@ -44,6 +44,7 @@ public class GameService {
     private final GameRepository gameRepository;
     private final UserRepository userRepository;
     private final CurrentUserService currentUserService;
+    private final GameSseService sseService;
     private final PolygonValidationService polygonValidationService;
     private final GameMoveAvailability moveAvailability;
 
@@ -61,6 +62,7 @@ public class GameService {
         game.setMode(request.mode());
         game.setBoardState(BoardState.empty());
         game.setFirstPlayer(request.firstPlayer());
+        game.setCurrentTurn(resolveFirstTurn(request.firstPlayer()));
         game.setBonusPointCount(request.bonusPointsCount());
         game.setBonusPoints(generateBonusPoints(request.bonusPointsCount(), game));
 
@@ -78,6 +80,16 @@ public class GameService {
         }
 
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
+    }
+
+    private PlayerColor resolveFirstTurn(FirstPlayer firstPlayer) {
+        if (firstPlayer == FirstPlayer.RED) {
+            return PlayerColor.RED;
+        }
+        if (firstPlayer == FirstPlayer.BLACK) {
+            return PlayerColor.BLACK;
+        }
+        return randomColor();
     }
 
     // * ======================== GET /api/games/waiting ========================
@@ -156,15 +168,11 @@ public class GameService {
         }
 
         game.setStatus(GameStatus.IN_PROGRESS);
-        if (Objects.equals(game.getFirstPlayer(), FirstPlayer.RANDOM)) {
-            game.setCurrentTurn(randomColor());
-        } else if (Objects.equals(game.getFirstPlayer(), FirstPlayer.RED)) {
-            game.setCurrentTurn(PlayerColor.RED);
-        } else {
-            game.setCurrentTurn(PlayerColor.BLACK);
-        }
+        game.setCurrentTurn(resolveFirstTurn(game.getFirstPlayer()));
 
-        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+        GameStateResponse response = GameStateResponse.from(gameRepository.saveAndFlush(game));
+        sseService.broadcastAfterCommit(game.getId(), response);
+        return response;
     }
 
     // * ======================== GET /api/games/{id} ========================
@@ -275,7 +283,9 @@ public class GameService {
                 finish(game);
             }
         }
-        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+        GameStateResponse response = GameStateResponse.from(gameRepository.saveAndFlush(game));
+        sseService.broadcastAfterCommit(game.getId(), response);
+        return response;
     }
     // * ======================== POST /api/games/{id}/finish ========================
     /**
@@ -313,7 +323,9 @@ public class GameService {
         } else {
             finish(game);
         }
-        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+        GameStateResponse response = GameStateResponse.from(gameRepository.saveAndFlush(game));
+        sseService.broadcastAfterCommit(game.getId(), response);
+        return response;
     }
     // * ======================== Логика захвата и подсчёта ========================
     private BoardState applyCapture(BoardState board, BoardState.Wall newWall, List capturedWalls) {

@@ -4,14 +4,17 @@ import com.request2w1n.core.dto.*;
 import com.request2w1n.core.exception.ApiException;
 import com.request2w1n.core.services.GameQueryService;
 import com.request2w1n.core.services.GameService;
+import com.request2w1n.core.services.GameSseService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -26,6 +29,7 @@ public class GameController {
 
     private final GameService gameService;
     private final GameQueryService gameQueryService;
+    private final GameSseService sseService;
 
     /// # GET `/api/games?status=WAITING&mode=ONLINE&size=10&mine=true&page=0&limit=50`
     @GetMapping
@@ -44,6 +48,12 @@ public class GameController {
             : filter;
         return gameQueryService.list(effectiveFilter, page, limit);
     }
+
+    @GetMapping(value = "/{id}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(@PathVariable Long id) {
+        return sseService.subscribe(id, gameService.get(id));
+    }
+
 
     /// # POST `/api/games`
     /// Создать партию: `{"size": 10, "mode": "LOCAL"}` или `"ONLINE"`.
