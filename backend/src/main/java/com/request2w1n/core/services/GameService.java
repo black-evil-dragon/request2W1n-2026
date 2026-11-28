@@ -25,6 +25,8 @@ import java.util.Objects;
 import java.util.Random;
 import java.util.stream.IntStream;
 
+import static com.request2w1n.core.services.PolygonGeometry.area;
+
 /**
  * Прикладная логика партии: создание, лобби, подключение, ход, завершение, рейтинг.
  * Читается сверху вниз в порядке эндпоинтов контроллера.
@@ -109,7 +111,7 @@ public class GameService {
             .orElse(null);
 
         if (best == null) {
-            CreateGameRequest online = new CreateGameRequest(request.size(), GameMode.ONLINE);
+            CreateGameRequest online = new CreateGameRequest(request.size(), GameMode.ONLINE, 0, FirstPlayer.RANDOM);
             return create(online, userId);
         }
         return join(best.getId(), userId);
@@ -423,8 +425,8 @@ public class GameService {
         );
     }
     private void finish(Game game) {
-        game.setBlackScore(scoreOf(game.getBoardState(), PlayerColor.BLACK));
-        game.setRedScore(scoreOf(game.getBoardState(), PlayerColor.RED));
+        game.setBlackScore(scoreOf(game.getBoardState(), PlayerColor.BLACK, game));
+        game.setRedScore(scoreOf(game.getBoardState(), PlayerColor.RED, game));
         game.setStatus(GameStatus.FINISHED);
         game.setFinishOfferedBy(null);
         if (game.getBlackScore() > game.getRedScore()) {

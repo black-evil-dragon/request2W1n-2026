@@ -1,0 +1,2 @@
+ALTER TABLE games
+    ADD COLUMN first_player SMALLINT NOT NULL DEFAULT 0;

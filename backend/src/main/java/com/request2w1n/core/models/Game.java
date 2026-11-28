@@ -11,6 +11,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -110,20 +111,18 @@ public class Game {
     @Setter
     private LocalDateTime createdAt;
 
+    @Enumerated(EnumType.ORDINAL)
     @Column(name = "first_player", nullable = false)
     private FirstPlayer firstPlayer;
 
     @Column(name = "bonus_points_count", nullable = false)
+    @Getter
+    @Setter
     private int bonusPointCount;
 
     @Column(name = "bonus_points", nullable = false)
-    private List<BoardState.BonusPoint> bonusPoints;
-
-    public List<BoardState.BonusPoint> getBonusPoints() {
-        return bonusPoints;
-    }
-
-    public void setBonusPoints(List<BoardState.BonusPoint> bonusPoints) {
-        this.bonusPoints = bonusPoints;
-    }
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Getter
+    @Setter
+    private List<BoardState.BonusPoint> bonusPoints = new ArrayList<>();;
 }
