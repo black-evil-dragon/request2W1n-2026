@@ -9,10 +9,7 @@ import com.request2w1n.core.exception.ApiException;
 import com.request2w1n.core.models.BoardState;
 import com.request2w1n.core.models.Game;
 import com.request2w1n.core.models.User;
-import com.request2w1n.core.models.enums.GameMode;
-import com.request2w1n.core.models.enums.GameResult;
-import com.request2w1n.core.models.enums.GameStatus;
-import com.request2w1n.core.models.enums.PlayerColor;
+import com.request2w1n.core.models.enums.*;
 import com.request2w1n.core.repositories.GameRepository;
 import com.request2w1n.core.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -61,7 +58,9 @@ public class GameService {
         game.setSize(request.size());
         game.setMode(request.mode());
         game.setBoardState(BoardState.empty());
-        game.setCurrentTurn(randomColor());
+        game.setFirstPlayer(request.firstPlayer());
+        game.setBonusPointCount(request.bonusPointsCount());
+        game.setBonusPoints(generateBonusPoints(request.bonusPointsCount(), game));
 
         if (request.mode() == GameMode.LOCAL) {
             game.setStatus(GameStatus.IN_PROGRESS);
@@ -155,7 +154,13 @@ public class GameService {
         }
 
         game.setStatus(GameStatus.IN_PROGRESS);
-        game.setCurrentTurn(randomColor());
+        if (Objects.equals(game.getFirstPlayer(), FirstPlayer.RANDOM)) {
+            game.setCurrentTurn(randomColor());
+        } else if (Objects.equals(game.getFirstPlayer(), FirstPlayer.RED)) {
+            game.setCurrentTurn(PlayerColor.RED);
+        } else {
+            game.setCurrentTurn(PlayerColor.BLACK);
+        }
 
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
     }
@@ -246,9 +251,10 @@ public class GameService {
         game.setBoardState(board);
 
         // Счёт всегда пересчитывается из стен — без накопления ошибок
-        game.setBlackScore(scoreOf(board, PlayerColor.BLACK));
-        game.setRedScore(scoreOf(board, PlayerColor.RED));
-        // Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
+        game.setBlackScore(scoreOf(board, PlayerColor.BLACK, game));
+        game.setRedScore(scoreOf(board, PlayerColor.RED, game));
+
+        // * Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
         game.setFinishOfferedBy(null);
 
         // После границы даётся 1 доп. ход, но двух доп. ходов подряд не даётся
@@ -328,11 +334,61 @@ public class GameService {
         }
         return new BoardState(List.copyOf(nextPoints), List.copyOf(nextWalls));
     }
-    private double scoreOf(BoardState board, PlayerColor color) {
-        return board.walls().stream()
-            .filter(wall -> wall.owner() == color)
-            .mapToDouble(wall -> PolygonGeometry.area(wall.boundary()))
-            .sum();
+
+    /**
+     * Алгоритм Ray Casting (метод луча) для проверки строгого вхождения точки в полигон.
+     * Работает за O(N), где N — количество вершин границы.
+     *
+     * @param px       координата X проверяемой точки
+     * @param py       координата Y проверяемой точки
+     * @param boundary вершины полигона в порядке обхода
+     * @return true, если точка находится строго внутри (не на границе)
+     */
+    private boolean isStrictlyInside(int px, int py, List<BoardState.Coords> boundary) {
+        boolean inside = false;
+        int n = boundary.size();
+
+        for (int i = 0, j = n - 1; i < n; j = i++) {
+            BoardState.Coords vi = boundary.get(i);
+            BoardState.Coords vj = boundary.get(j);
+
+            if (isPointOnSegment(px, py, vi, vj)) {
+                return false;
+            }
+
+            boolean intersect = ((vi.y() > py) != (vj.y() > py))
+                && (px < (vj.x() - vi.x()) * (py - vi.y()) / (double) (vj.y() - vi.y()) + vi.x());
+
+            if (intersect) {
+                inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    private boolean isPointOnSegment(int px, int py, BoardState.Coords a, BoardState.Coords b) {
+        // Векторное произведение == 0 -> точки на одной прямой
+        long cross = (long) (px - a.x()) * (b.y() - a.y()) - (long) (py - a.y()) * (b.x() - a.x());
+        if (cross != 0) {
+            return false;
+        }
+        // Проверяем, что (px, py) лежит внутри ограничивающего прямоугольника отрезка
+        return  px >= Math.min(a.x(), b.x()) &&
+                px <= Math.max(a.x(), b.x()) &&
+                py >= Math.min(a.y(), b.y()) &&
+                py <= Math.max(a.y(), b.y());
+    }
+
+    private double scoreOf(BoardState board, PlayerColor color, Game game) {
+        List<BoardState.Wall> playerWalls = board.walls().stream()
+                .filter(wall -> wall.owner() == color)
+                        .toList();
+        int bonus = PolygonValidationService.getCapturedBonusPoints(
+                game.getBonusPoints(),
+                playerWalls
+        ).stream().mapToInt(BoardState.BonusPoint::cost).sum();
+        return playerWalls.stream().mapToDouble(wall -> area(wall.boundary())).sum()
+                + bonus;
     }
     private boolean isInsideAnyWall(BoardState board, int x, int y) {
         return board.walls().stream().anyMatch(wall -> PolygonGeometry.strictlyInside(x, y, wall.boundary()));
@@ -444,5 +500,19 @@ public class GameService {
     }
     private PlayerColor randomColor() {
         return RANDOM.nextBoolean() ? PlayerColor.BLACK : PlayerColor.RED;
+    }
+
+    private List<BoardState.BonusPoint> generateBonusPoints(int count, Game game) {
+        int size = game.getSize() + 1;
+        List<BoardState.BonusPoint> bonusPoints = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            bonusPoints.add(
+                    new BoardState.BonusPoint (new BoardState.Coords(
+                            (int) (Math.random() * (size+1)),
+                            (int) (Math.random() * (size+1))
+                    ), 5)
+            );
+        }
+        return bonusPoints;
     }
 }

@@ -332,7 +332,7 @@ public class PolygonValidationService {
     /**
      * Возвращает список бонусных точек, которые находятся внутри хотя бы одной из стен.
      */
-    public List<BoardState.BonusPoint> getCapturedBonusPoints(
+    public static List<BoardState.BonusPoint> getCapturedBonusPoints(
             List<BoardState.BonusPoint> bonusPoints,
             List<BoardState.Wall> walls
     ) {
@@ -358,7 +358,7 @@ public class PolygonValidationService {
     /**
      * Ray Casting
      */
-    private boolean isPointInsideWall(BoardState.Coords point, List<BoardState.Coords> wall) {
+    private static boolean isPointInsideWall(BoardState.Coords point, List<BoardState.Coords> wall) {
         boolean inside = false;
         int n = wall.size();
 
@@ -381,7 +381,7 @@ public class PolygonValidationService {
         return inside;
     }
 
-    private boolean isPointInBoundingBox(BoardState.Coords point, List<BoardState.Coords> wall) {
+    private static boolean isPointInBoundingBox(BoardState.Coords point, List<BoardState.Coords> wall) {
         int xMin = Integer.MAX_VALUE;
         int xMax = Integer.MIN_VALUE;
         int yMin = Integer.MAX_VALUE;
