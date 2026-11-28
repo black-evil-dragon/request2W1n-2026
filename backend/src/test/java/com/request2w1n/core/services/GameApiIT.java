@@ -295,6 +295,30 @@ class GameApiIT {
         assertEquals(1029, ranks.get(0).path("rating").asInt());
         assertEquals(loser.id(), ranks.get(1).path("id").asLong());
         assertEquals(971, ranks.get(1).path("rating").asInt());
+        for (var player : List.of(winner, loser)) {
+            var history = call(player, "GET", "/api/games/history", null).body();
+            boolean won = player.equals(winner);
+            assertEquals(won ? 1029 : 971, history.path("rating").asInt());
+            var deltas = new java.util.ArrayList<Integer>();
+            for (var entry : history.path("games")) {
+                long gameId = entry.path("id").asLong();
+                if (gameId == first || gameId == second) deltas.add(entry.path("ratingDelta").asInt());
+                else assertTrue(entry.path("ratingDelta").isNull());
+            }
+            deltas.sort(Integer::compareTo);
+            assertEquals(won ? List.of(14, 15) : List.of(-15, -14), deltas);
+        }
+    }
+
+    @Test
+    void countsOnlineAccountsOnceAcrossRepeatedHeartbeats() throws Exception {
+        var first = user("first");
+        var second = user("second");
+        String path = "/api/players/heartbeat";
+        long initial = call(first, "POST", path, null).body().path("count").asLong();
+        assertTrue(initial > 0);
+        assertEquals(initial, call(first, "POST", path, null).body().path("count").asLong());
+        assertEquals(initial + 1, call(second, "POST", path, null).body().path("count").asLong());
     }
 
     @Test

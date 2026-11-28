@@ -36,14 +36,18 @@ public class GameRatingService {
         var red = players.stream().filter(player -> player.getId().equals(redId)).findFirst().orElseThrow();
         // The player can already be managed when two games finish at the same time.
         for (var player : players) entityManager.refresh(player, LockModeType.PESSIMISTIC_WRITE);
+        int blackBefore = black.getRating();
+        int redBefore = red.getRating();
         double score = switch (game.getWinner()) {
             case BLACK -> 1;
             case RED -> 0;
             case DRAW -> .5;
         };
-        double expected = 1 / (1 + Math.pow(10, (red.getRating() - black.getRating()) / 400.0));
+        double expected = 1 / (1 + Math.pow(10, (redBefore - blackBefore) / 400.0));
         int delta = (int) Math.round(ELO_FACTOR * (score - expected));
-        black.setRating(Math.max(0, black.getRating() + delta));
-        red.setRating(Math.max(0, red.getRating() - delta));
+        black.setRating(Math.max(0, blackBefore + delta));
+        red.setRating(Math.max(0, redBefore - delta));
+        game.setBlackRatingDelta(black.getRating() - blackBefore);
+        game.setRedRatingDelta(red.getRating() - redBefore);
     }
 }

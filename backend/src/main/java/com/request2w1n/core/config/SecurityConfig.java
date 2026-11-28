@@ -2,7 +2,6 @@ package com.request2w1n.core.config;
 
 
 import com.request2w1n.core.security.AccessTokenFilter;
-import com.request2w1n.core.security.CurrentUserArgumentResolver;
 import com.request2w1n.core.security.RestAuthErrorHandler;
 import com.request2w1n.core.utils.JWTUtil;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +34,6 @@ public class SecurityConfig {
     private final JWTUtil jwtUtil;
 
     private final RestAuthErrorHandler restAuthErrorHandler;
-
-    private final CurrentUserArgumentResolver currentUserArgumentResolver;
 
     private final HandlerExceptionResolver handlerExceptionResolver;
 

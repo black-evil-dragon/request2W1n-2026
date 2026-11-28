@@ -28,12 +28,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
-import java.util.stream.IntStream;
 
 /**
  * Прикладная логика партии: создание, лобби, подключение, ход, завершение.
@@ -66,6 +63,7 @@ public class GameService {
     private final GameTurnRepository gameTurns;
     private final GameRatingService ratings;
     private final GameSseService gameSse;
+    private final GameRulesEngine rules;
 
     // * ======================== POST /api/games ========================
 
@@ -81,7 +79,7 @@ public class GameService {
         game.setMode(request.mode());
         game.setBoardState(BoardState.empty());
         game.setCurrentTurn(firstTurn(request));
-        game.setTreasures(generateTreasures(game.getSize(), Objects.requireNonNullElse(request.bonusPointsCount(), 0)));
+        game.setTreasures(rules.generateTreasures(game.getSize(), Objects.requireNonNullElse(request.bonusPointsCount(), 0), RANDOM));
         game.setTurnTime(request.mode() == GameMode.DEMO ? TurnTime.UNLIMITED
                 : Objects.requireNonNullElse(request.turnTime(), TurnTime.UNLIMITED));
         game.setReplayEnabled(true);
@@ -293,7 +291,7 @@ public class GameService {
             // Старый UI передаёт x/y последней существующей вершины вместе со стеной.
             // Это ссылка на вершину, а не попытка поставить вторую точку в занятый узел.
             if (!(onWall && existingOwnPoint)) {
-                validateNewPoint(game, board, request.x(), request.y());
+                rules.validateNewPoint(game, board, request.x(), request.y());
                 if (hasWall && !onWall) {
                     throw ApiException.badRequest("Новая точка должна входить в строящуюся стену");
                 }
@@ -326,14 +324,14 @@ public class GameService {
 
             // * Сохраняем границу от валидатора: без дубликата первой вершины
             // * Стена построена -> после захвата ход остаётся у игрока (внеочередной)
-            board = applyCapture(board, new BoardState.Wall(mover, result.boundary()), result.capturedWalls());
+            board = rules.applyCapture(board, new BoardState.Wall(mover, result.boundary()), result.capturedWalls());
             wallArea = PolygonGeometry.area(result.boundary());
         }
 
         game.setBoardState(board);
 
         // Счёт всегда пересчитывается из стен — без накопления ошибок
-        recalculateScores(game);
+        rules.recalculateScores(game);
 
         // * Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
         game.setFinishOfferedBy(null);
@@ -348,7 +346,7 @@ public class GameService {
 
     private void advanceIfNoLegalMove(Game game) {
         BoardState board = game.getBoardState();
-        if (!hasFreePoint(board, game.getSize()) && !moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn())) {
+        if (!rules.hasFreePoint(board, game.getSize()) && !moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn())) {
             if (moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn().opponent())) {
                 game.setCurrentTurn(game.getCurrentTurn().opponent());
                 game.setExtraTurn(false);
@@ -393,7 +391,7 @@ public class GameService {
 
         PlayerColor leavingColor = colorOf(game, userId);
         game.setLeftBy(leavingColor);
-        recalculateScores(game);
+        rules.recalculateScores(game);
         completeGame(game, leavingColor == PlayerColor.BLACK ? GameResult.RED : GameResult.BLACK);
         return saveAndBroadcast(game);
     }
@@ -478,64 +476,8 @@ public class GameService {
 
     // * ======================== Логика захвата и подсчёта ========================
 
-    /**
-     * Применяет захват территории: удаляет поглощённые стены, добавляет новую
-     * и перекрашивает точки противника, оказавшиеся строго внутри новой границы.
-     */
-    private BoardState applyCapture(BoardState board, BoardState.Wall newWall, List<Integer> capturedWalls) {
-        List<BoardState.Wall> nextWalls = new ArrayList<>();
-        for (int i = 0; i < board.walls().size(); i++) {
-            if (!capturedWalls.contains(i + 1)) {
-                nextWalls.add(board.walls().get(i));
-            }
-        }
-        nextWalls.add(newWall);
-
-        List<BoardState.Point> nextPoints = new ArrayList<>();
-        PlayerColor newOwner = newWall.owner();
-        List<BoardState.Coords> boundary = newWall.boundary();
-
-        for (BoardState.Point p : board.points()) {
-            if (p.color() != newOwner && PolygonGeometry.strictlyInside(p.x(), p.y(), boundary)) {
-                nextPoints.add(new BoardState.Point(p.x(), p.y(), newOwner));
-            } else {
-                nextPoints.add(p);
-            }
-        }
-
-        return new BoardState(List.copyOf(nextPoints), List.copyOf(nextWalls));
-    }
-
-    private void recalculateScores(Game game) {
-        var walls = game.getBoardState().walls();
-        game.setBlackScore(TerritoryScoring.score(walls, PlayerColor.BLACK, game.getTreasures()));
-        game.setRedScore(TerritoryScoring.score(walls, PlayerColor.RED, game.getTreasures()));
-    }
-
-    private boolean isInsideAnyWall(BoardState board, int x, int y) {
-        return board.walls().stream().anyMatch(wall -> PolygonGeometry.strictlyInside(x, y, wall.boundary()));
-    }
-
-    private void validateNewPoint(Game game, BoardState board, int x, int y) {
-        if (x < 0 || y < 0 || x > game.getSize() || y > game.getSize()) {
-            throw ApiException.badRequest("Точка (" + x + ", " + y + ") вне поля");
-        }
-        if (board.hasPoint(x, y)) {
-            throw ApiException.badRequest("На этой точке уже стоит точка");
-        }
-        if (isInsideAnyWall(board, x, y)) {
-            throw ApiException.badRequest("Нельзя ставить точку внутри захваченной территории");
-        }
-    }
-
-    private boolean hasFreePoint(BoardState board, int size) {
-        return IntStream.rangeClosed(0, size).anyMatch(y ->
-            IntStream.rangeClosed(0, size).anyMatch(x -> !board.hasPoint(x, y) && !isInsideAnyWall(board, x, y))
-        );
-    }
-
     private void finish(Game game) {
-        recalculateScores(game);
+        rules.recalculateScores(game);
         int difference = Double.compare(game.getBlackScore(), game.getRedScore());
         completeGame(game, difference == 0 ? GameResult.DRAW : difference > 0 ? GameResult.BLACK : GameResult.RED);
     }
@@ -608,12 +550,4 @@ public class GameService {
         };
     }
 
-    private List<BoardState.Coords> generateTreasures(int size, int count) {
-        if (count == 0) return List.of();
-        var cells = new ArrayList<BoardState.Coords>(size * size);
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++) cells.add(new BoardState.Coords(x, y));
-        Collections.shuffle(cells, RANDOM);
-        return List.copyOf(cells.subList(0, count));
-    }
 }

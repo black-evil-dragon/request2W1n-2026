@@ -3,6 +3,7 @@ import { useDispatch } from 'react-redux'
 import { toast } from 'sonner'
 import { API } from '@shared/api'
 import { useCurrentUser } from '@entities/user/model/useCurrentUser'
+import { useOnlinePlayersQuery } from '@entities/user/api'
 import { useLogoutMutation } from '@features/logout/api'
 import { useListGamesQuery } from '@entities/game/api'
 import { buildPath, ROUTES } from '@shared/config/routes'
@@ -20,6 +21,11 @@ export function AppLayout() {
     const navigate = useNavigate()
     const { isAuthenticated } = useCurrentUser()
     const [logout, { isLoading: loggingOut }] = useLogoutMutation()
+    const { data: onlinePlayers, isError: presenceFailed } = useOnlinePlayersQuery(undefined, {
+        skip: !isAuthenticated,
+        pollingInterval: 20000,
+        refetchOnMountOrArgChange: true,
+    })
 
     // Запрашиваем только свои игры. RTK Query закэширует результат.
     const { data: myGames = [] } = useListGamesQuery(
@@ -45,7 +51,12 @@ export function AppLayout() {
     return (
         <div className="flex min-h-screen bg-slate-50">
             <aside className="w-64 border-r bg-white p-4 flex flex-col">
-                <div className="font-semibold text-lg mb-4 px-3">🚀 Hackathon</div>
+                <div className="font-bold text-lg mb-4 px-3">КРЕПОСТЬ<span style={{ color: "#dc2626"}}>.</span></div>
+                <div className="mb-3 px-3 text-sm text-slate-600">
+                    Игроков онлайн <span className="font-semibold tabular-nums">
+                        {!presenceFailed && onlinePlayers ? onlinePlayers.count : '—'}
+                    </span>
+                </div>
 
                 <div className="flex flex-col gap-1">
                     {NAV.map((item) => (

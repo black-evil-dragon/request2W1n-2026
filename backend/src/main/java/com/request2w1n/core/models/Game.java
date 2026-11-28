@@ -107,6 +107,12 @@ public class Game {
     @Column(name = "left_by", length = 8)
     private PlayerColor leftBy;
 
+    @Column(name = "black_rating_delta")
+    private Integer blackRatingDelta;
+
+    @Column(name = "red_rating_delta")
+    private Integer redRatingDelta;
+
     @Column(name = "replay_enabled", nullable = false)
     private boolean replayEnabled;
 

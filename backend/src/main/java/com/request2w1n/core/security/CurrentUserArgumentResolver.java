@@ -17,7 +17,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 /**
  * Подставляет текущего пользователя прямо в аргументы контроллера:
  * <pre>{@code
- * public UserResponse me(UserPrincipal principal) { ... }
+ * public UserItemDto me(UserPrincipal principal) { ... }
  * }</pre>
  */
 @Component

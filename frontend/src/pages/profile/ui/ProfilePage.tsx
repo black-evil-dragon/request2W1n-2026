@@ -43,16 +43,17 @@ export function ProfilePage() {
             <h1 className="text-2xl font-semibold">Профиль</h1>
 
             <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-3">
-                <Row
+                {/* <Row
                     label="Роль"
                     value={
                         <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-slate-900 text-white">
                             {user.role}
                         </span>
                     }
-                />
+                /> */}
                 <Row label="ID" value={user.id} />
                 <Row label="Email" value={user.email} />
+                <Row label="Рейтинг" value={history?.rating ?? (isFetching ? 'Загрузка…' : '—')} />
             </div>
             <section className="rounded-xl border border-slate-200 bg-white p-5">
                 <h2 className="mb-3 text-lg font-semibold">Мои партии</h2>
@@ -82,7 +83,11 @@ export function ProfilePage() {
                                             : '—'}
                                     </td>
                                     <td className="break-all pr-3">{opponent(game, Number(user.id))}</td>
-                                    <td className={`pr-3 font-medium ${outcome.style}`}>{outcome.text}</td>
+                                    <td className="whitespace-nowrap pr-3 font-medium">
+                                        <span className={outcome.style}>{outcome.text}</span>
+                                        {game.ratingDelta != null && <RatingDelta game={game} userId={Number(user.id)}
+                                            delta={game.ratingDelta} />}
+                                    </td>
                                     <td className="pr-3">{game.size}×{game.size}</td>
                                     <td className="text-right">
                                         <Link to={buildPath.game(game.id)} aria-label={`Открыть партию ${game.id}`}
@@ -103,6 +108,17 @@ export function ProfilePage() {
             </section>
         </div>
     )
+}
+
+function RatingDelta({ game, userId, delta }: { game: GameHistoryEntry; userId: number; delta: number }) {
+    const color = game.blackPlayerId === userId ? 'BLACK' : 'RED'
+    const style = delta > 0 || (delta === 0 && game.winner === color) ? 'text-green-700'
+        : delta < 0 || (delta === 0 && game.winner != null && game.winner !== 'DRAW') ? 'text-red-700'
+        : 'text-slate-600'
+    const value = delta > 0 ? `+${delta}` : delta
+    return <span className={`ml-2 tabular-nums ${style}`} aria-label={`Изменение рейтинга ${value}`}>
+        {value}
+    </span>
 }
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {

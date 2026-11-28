@@ -10,6 +10,9 @@ export function setMockRole(role: Role) {
 
 export const userApi = API.injectEndpoints({
     endpoints: (build) => ({
+        onlinePlayers: build.query<{ count: number }, void>({
+            query: () => ({ url: USER_API.HEARTBEAT, method: 'POST' }),
+        }),
         getMe: build.query<AuthResponse, void, AuthResponse>({
             query: (body) => ({
                 url: USER_API.SESSION,
@@ -68,4 +71,4 @@ export const userApi = API.injectEndpoints({
     overrideExisting: false,
 })
 
-export const { useGetMeQuery, useLazyGetMeQuery, useSignInMutation, useSignUpMutation } = userApi
+export const { useGetMeQuery, useLazyGetMeQuery, useSignInMutation, useSignUpMutation, useOnlinePlayersQuery } = userApi

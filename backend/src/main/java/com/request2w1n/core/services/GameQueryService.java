@@ -24,10 +24,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class GameQueryService {
     private final GameRepository games;
+    private final CurrentUserService currentUser;
 
     public GameHistoryPage history(Long userId, int page) {
         var history = games.findHistory(userId, PageRequest.of(page, 20));
-        return new GameHistoryPage(history.getContent(), history.hasNext());
+        return new GameHistoryPage(history.getContent(), history.hasNext(), currentUser.getById(userId).getRating());
     }
 
     public List<GameStateResponse> list(GameFilter filter, int page, int limit) {

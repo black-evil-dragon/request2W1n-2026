@@ -16,6 +16,7 @@ export const USER_API = {
     REFRESH_SESSION: "/api/auth/refresh",
 
     LOGOUT: "/api/auth/signout",
+    HEARTBEAT: "/api/players/heartbeat",
 } as const;
 
 export const GAME_API = {

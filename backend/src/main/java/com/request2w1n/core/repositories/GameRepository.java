@@ -41,7 +41,8 @@ public interface GameRepository extends JpaRepository<Game, Long>, JpaSpecificat
     @Query(value = """
             select new com.request2w1n.core.dto.GameHistoryPage$Entry(
                 game.id, game.size, game.status, game.winner, game.leftBy, black.id, red.id,
-                black.email, red.email, game.createdAt, game.mode)
+                black.email, red.email, game.createdAt, game.mode,
+                case when black.id = :userId then game.blackRatingDelta else game.redRatingDelta end)
             from Game game left join game.blackPlayer black left join game.redPlayer red
             where black.id = :userId or red.id = :userId
             order by game.createdAt desc, game.id desc

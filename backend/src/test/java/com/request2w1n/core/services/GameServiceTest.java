@@ -38,7 +38,8 @@ class GameServiceTest {
                         mock(BotClient.class),
                         mock(com.request2w1n.core.repositories.GameTurnRepository.class),
                         mock(GameRatingService.class),
-                        mock(GameSseService.class));
+                        mock(GameSseService.class),
+                        new GameRulesEngine());
         owner = user(1);
         game = new Game();
         game.setId(42L);

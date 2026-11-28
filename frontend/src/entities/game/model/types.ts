@@ -88,11 +88,12 @@ export interface CreateGameRequest {
 
 export type GameHistoryEntry = Pick<Game,
     'id' | 'size' | 'mode' | 'status' | 'winner' | 'leftBy' | 'blackPlayerId' | 'redPlayerId' |
-    'blackPlayerEmail' | 'redPlayerEmail' | 'createdAt'>
+    'blackPlayerEmail' | 'redPlayerEmail' | 'createdAt'> & { ratingDelta: number | null }
 
 export interface GameHistoryPage {
     games: GameHistoryEntry[]
     hasNext: boolean
+    rating: number
 }
 
 export interface ReplayFrame {
