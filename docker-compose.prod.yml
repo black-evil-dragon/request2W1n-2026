@@ -30,6 +30,7 @@ services:
 
     volumes:
       - './nginx/nginx.conf:/etc/nginx/nginx.conf'
+      - ./landing:/usr/share/nginx/landing:ro
 
     networks:
       - request2w1n-network

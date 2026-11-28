@@ -6,11 +6,15 @@ import com.request2w1n.core.dto.bot.BotTurnResponse;
 import com.request2w1n.core.models.enums.BotDifficulty;
 import jakarta.validation.constraints.NotNull;
 import com.request2w1n.core.services.GameService;
+import com.request2w1n.core.services.GameQueryService;
+import com.request2w1n.core.exception.ApiException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
@@ -21,9 +25,26 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/games")
 @RequiredArgsConstructor
+@Validated
 public class GameController {
 
     private final GameService gameService;
+    private final GameQueryService gameQueryService;
+
+    /// # GET `/api/games?status=WAITING&mode=ONLINE&size=10&mine=true&page=0&limit=50`
+    @GetMapping
+    public List<GameStateResponse> list(@Valid @ModelAttribute GameFilter filter,
+        @RequestParam(defaultValue = "false") boolean mine,
+        @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
+        @RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
+        @AuthenticationPrincipal UserPrincipal principal) {
+        if (mine && filter.playerId() != null && !filter.playerId().equals(principal.id())) {
+            throw ApiException.badRequest("mine и playerId указывают разных игроков");
+        }
+        GameFilter effectiveFilter = mine
+            ? new GameFilter(filter.status(), filter.mode(), filter.size(), principal.id()) : filter;
+        return gameQueryService.list(effectiveFilter, page, limit);
+    }
 
     /// # POST `/api/games`
     /// Создать партию: `{"size": 10, "mode": "LOCAL"}` или `"ONLINE"`.
@@ -63,7 +84,7 @@ public class GameController {
     @PostMapping("/{id}/move")
     public GameStateResponse move(
         @PathVariable Long id,
-        @RequestBody MoveRequest request,
+        @Valid @RequestBody MoveRequest request,
         @AuthenticationPrincipal UserPrincipal principal
     ) {
         return gameService.move(id, request, principal.id());

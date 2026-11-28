@@ -23,7 +23,12 @@ class BotMovePlannerTest {
 
     @Test
     void findsExistingWallsAndOpponentThreats() {
-        assertTrue(planner.hasWall(diamond(PlayerColor.RED, true), 4, PlayerColor.RED));
+        var existing = diamond(PlayerColor.RED, true);
+        var boundary = new GameMoveAvailability(new PolygonValidationService()).findWall(existing, 4, PlayerColor.RED);
+        var wall = planner.wallOnly(existing, 4, PlayerColor.RED, boundary);
+        assertNotNull(wall);
+        assertNull(wall.move().x());
+        assertTrue(wall.move().boundary().size() >= 3);
         var moves = planner.candidates(diamond(PlayerColor.BLACK, false), 4, PlayerColor.RED, BotDifficulty.MAX, 0);
         assertTrue(moves.stream().anyMatch(candidate ->
                 Integer.valueOf(2).equals(candidate.move().x()) && Integer.valueOf(3).equals(candidate.move().y())

@@ -33,7 +33,7 @@ export function useGameInteraction(game: Game, user: User | null) {
     // Обертка над мутацией с обработкой ошибок
     const send = async (move: MoveRequest): Promise<boolean> => {
         try {
-            await makeMove({ id: game.id, move }).unwrap()
+            await makeMove({ id: game.id, move: { ...move, version: game.version } }).unwrap()
             return true
         } catch (err) {
             toast.error(getErrorMessage(err))

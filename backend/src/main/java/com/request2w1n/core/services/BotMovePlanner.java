@@ -76,10 +76,24 @@ public class BotMovePlanner {
                 moves.stream().map(Candidate::option).toList());
     }
 
-    public boolean hasWall(BoardState board, int size, PlayerColor color) {
-        var points = colors(board);
-        return board.points().stream().filter(p -> p.color() == color)
-                .anyMatch(p -> bestWall(board, size, points, new Coords(p.x(), p.y()), color, false) != null);
+    Candidate wallOnly(BoardState board, int size, PlayerColor color, List<Coords> boundary) {
+        var wall = scoreWall(board, size, color, boundary);
+        return wall == null ? null : candidate(0, null, wall, 0, 0, 0, 0, 0);
+    }
+
+    private WallChoice scoreWall(BoardState board, int size, PlayerColor color, List<Coords> boundary) {
+        double gain = PolygonGeometry.area(boundary);
+        if (gain == 0) return null;
+        var validation = validator.validateAndCapture(size, board.points(), board.walls(), boundary, color);
+        if (!validation.valid()) return null;
+        double removed = 0;
+        for (int number : validation.capturedWalls()) {
+            var wall = board.walls().get(number - 1);
+            double area = PolygonGeometry.area(wall.boundary());
+            if (wall.owner() == color) gain -= area;
+            else removed += area;
+        }
+        return new WallChoice(validation.boundary(), Math.max(0, gain), removed);
     }
 
     static boolean blocked(BoardState board, Coords point) {
@@ -207,19 +221,8 @@ public class BotMovePlanner {
         }
 
         private void evaluate() {
-            double gain = PolygonGeometry.area(path);
-            if (gain == 0) return;
-            var validation = validator.validateAndCapture(size, board.points(), board.walls(), path, color);
-            if (!validation.valid()) return;
-            double removed = 0;
-            for (int number : validation.capturedWalls()) {
-                var wall = board.walls().get(number - 1);
-                double area = PolygonGeometry.area(wall.boundary());
-                if (wall.owner() == color) gain -= area;
-                else removed += area;
-            }
-            var option = new WallChoice(validation.boundary(), Math.max(0, gain), removed);
-            if (best == null || option.impact() > best.impact()) best = option;
+            var option = scoreWall(board, size, color, path);
+            if (option != null && (best == null || option.impact() > best.impact())) best = option;
         }
     }
 

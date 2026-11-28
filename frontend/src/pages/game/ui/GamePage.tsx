@@ -10,8 +10,7 @@ import { cn } from '@shared/lib/cn'
 import { Board } from '@entities/game/ui/Board'
 import { BotDifficultySelect } from '@entities/game/ui/BotDifficultySelect'
 import type { BotDifficulty, BotTurn, Game } from '@entities/game/model/types'
-import { COLOR_HEX } from '@shared/config'
-import { GameStep } from '@entities/game/ui/GameStep'
+import { GameSidebarCard, GameStatisticsCard, GameStep } from '@entities/game'
 
 
 
@@ -79,31 +78,7 @@ const GameContent = ({ game }: { game: Game }) => {
         </div>
 
         <aside className="flex w-full flex-col gap-4 lg:w-72">
-            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-3">
-                <h2 className="font-semibold">Партия #{game.id}</h2>
-                <div className="text-sm flex flex-col gap-1">
-                    <div className="flex justify-between">
-                        <span className="text-slate-500">Режим</span>
-                        <span className="font-medium">{game.mode === 'BOT' ? 'Против компьютера' : game.mode}</span>
-                    </div>
-                    <div className="flex justify-between">
-                        <span className="text-slate-500">Поле</span>
-                        <span className="font-medium">{game.size}×{game.size}</span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                        <span className="text-slate-500">Чёрные</span>
-                        <span className="font-medium truncate max-w-[140px]">
-                            {game.blackPlayerEmail ?? '—'}
-                        </span>
-                    </div>
-                    <div className="flex justify-between items-center">
-                        <span className="text-slate-500">Красные</span>
-                        <span className="font-medium truncate max-w-[140px]">
-                            {game.mode === 'BOT' ? 'Компьютер' : game.redPlayerEmail ?? '—'}
-                        </span>
-                    </div>
-                </div>
-            </div>
+            <GameSidebarCard game={game} />
 
             {game.mode === 'BOT' && game.botDifficulty && <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <BotDifficultySelect value={game.botDifficulty} onChange={handleDifficulty}
@@ -115,23 +90,7 @@ const GameContent = ({ game }: { game: Game }) => {
 
             {status !== 'WAITING' && <GameStep game={game} isMyTurn={isMyTurn} myColor={myColor} />}
 
-            {status != 'WAITING' && <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col gap-2">
-                <span className="text-sm text-slate-500">Счёт</span>
-                <div className="flex justify-between text-sm">
-                    <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLOR_HEX.BLACK }} />
-                        Чёрные
-                    </span>
-                    <span className="font-medium">{game.blackScore.toFixed(1)}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                    <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLOR_HEX.RED }} />
-                        Красные
-                    </span>
-                    <span className="font-medium">{game.redScore.toFixed(1)}</span>
-                </div>
-            </div>}
+            {status !== 'WAITING' && <GameStatisticsCard game={game} />}
 
             {isMyTurn && <p className="text-sm text-slate-600">
                 Нажмите на свободный узел, затем повторите нажатие, чтобы поставить точку. Для стены обойдите свои точки и вернитесь к началу.

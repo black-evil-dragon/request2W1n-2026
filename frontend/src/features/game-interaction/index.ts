@@ -1,0 +1,1 @@
+export { useGameInteraction } from './model/useGameInteraction'

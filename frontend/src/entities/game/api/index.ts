@@ -1,10 +1,13 @@
 import { API, GAME_API } from '@shared/api'
-import type { BotDemo, BotDifficulty, BotTurn, CreateGameRequest, DemoPosition, Game, MoveRequest } from '../model/types'
+import type { BotDemo, BotDifficulty, BotTurn, CreateGameRequest, DemoPosition, Game, ListGamesParams, MoveRequest } from '../model/types'
 
 export const gameApi = API.injectEndpoints({
     endpoints: (build) => ({
-        listGames: build.query<Game[], void>({
-            query: () => GAME_API.LIST,
+        listGames: build.query<Game[], ListGamesParams | void>({
+            query: (params) => ({
+                url: GAME_API.LIST,
+                params: params || undefined,
+            }),
             providesTags: ['GameList'],
         }),
 

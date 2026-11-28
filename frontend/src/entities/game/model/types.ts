@@ -50,12 +50,23 @@ export interface MoveRequest {
     x?: number | null
     y?: number | null
     boundary?: Point[]
+    version?: number
 }
 
 export interface CreateGameRequest {
     size: number
     mode: GameMode
     botDifficulty?: BotDifficulty
+}
+
+export interface ListGamesParams {
+    status?: GameStatus
+    mode?: GameMode
+    size?: number
+    playerId?: number
+    mine?: boolean
+    page?: number
+    limit?: number
 }
 
 export function getMyColor(game: Game, user: User | null): Color | null {

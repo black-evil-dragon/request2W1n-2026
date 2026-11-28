@@ -31,9 +31,9 @@ public record GameStateResponse(
     PlayerColor finishOfferedBy,
     List<BoardState.Point> points,
     List<BoardState.Wall> walls,
-    BotDifficulty botDifficulty,
+    LocalDateTime createdAt,
     Long version,
-    LocalDateTime createdAt
+    BotDifficulty botDifficulty
 ) {
 
     public static GameStateResponse from(Game game) {
@@ -55,9 +55,9 @@ public record GameStateResponse(
             game.getFinishOfferedBy(),
             board.points(),
             board.walls(),
-            game.getBotDifficulty(),
+            game.getCreatedAt(),
             game.getVersion(),
-            game.getCreatedAt()
+            game.getBotDifficulty()
         );
     }
 }

@@ -1,6 +1,8 @@
 package com.request2w1n.core.dto;
 
 import java.util.List;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
 
 /**
  * Ход игрока.
@@ -11,13 +13,19 @@ import java.util.List;
  * </ul>
  * Если стена не передана — ход просто переходит сопернику. Если передана и валидна —
  * игрок получает внеочередной ход.
+ * {@code version} — необязательная версия снимка для отклонения устаревшего хода.
+ * При стене x/y могут ссылаться на её существующую свою вершину для совместимости UI.
  */
 public record MoveRequest(
-    Integer x,
-    Integer y,
-    List<Coordinate> boundary
+    @Min(0) @Max(20) Integer x,
+    @Min(0) @Max(20) Integer y,
+    @Size(max = 442) List<@NotNull @Valid Coordinate> boundary,
+    @PositiveOrZero Long version
 ) {
+    public MoveRequest(Integer x, Integer y, List<Coordinate> boundary) {
+        this(x, y, boundary, null);
+    }
 
-    public record Coordinate(int x, int y) {
+    public record Coordinate(@Min(0) @Max(20) int x, @Min(0) @Max(20) int y) {
     }
 }
