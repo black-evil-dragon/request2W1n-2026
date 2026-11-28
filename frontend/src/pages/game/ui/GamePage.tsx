@@ -13,6 +13,7 @@ import type { BotDifficulty, BotTurn, Game } from '@entities/game/model/types'
 import { GameSidebarCard, GameStatisticsCard, GameStep } from '@entities/game'
 import { GameReplayControls, useGameReplay } from './GameReplayControls'
 import { useTurnClock } from './useTurnClock'
+import { useGameStream } from './useGameStream'
 
 const BOT_HIGHLIGHT_MS = 900
 
@@ -225,7 +226,13 @@ export function GamePage() {
 
 
     const id = Number(gameId)
-    const { data: game, isLoading, isError } = useGetGameQuery(id, { skip: !id, pollingInterval: 1500 })
+    const { currentData: initialGame, isLoading, refetch } = useGetGameQuery(id, {
+        skip: !id,
+        refetchOnMountOrArgChange: true,
+    })
+    const streamedGame = useGameStream(initialGame && initialGame.status !== 'FINISHED' ? id : undefined, refetch)
+    const game = streamedGame && (!initialGame || streamedGame.version >= initialGame.version)
+        ? streamedGame : initialGame
 
     if (!gameId || Number.isNaN(id)) {
         navigate(ROUTES.LOBBY, { replace: true })
@@ -236,7 +243,7 @@ export function GamePage() {
         return <div className="p-8 text-slate-500">Загрузка партии...</div>
     }
 
-    if (isError || !game) {
+    if (!game) {
         return (
             <div className="p-8 flex flex-col gap-3">
                 <div className="text-red-600">Не удалось загрузить партию</div>

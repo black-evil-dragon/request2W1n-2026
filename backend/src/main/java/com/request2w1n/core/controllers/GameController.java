@@ -7,14 +7,18 @@ import com.request2w1n.core.models.enums.BotDifficulty;
 import jakarta.validation.constraints.NotNull;
 import com.request2w1n.core.services.GameService;
 import com.request2w1n.core.services.GameQueryService;
+import com.request2w1n.core.services.GameSseService;
 import com.request2w1n.core.exception.ApiException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -30,6 +34,7 @@ public class GameController {
 
     private final GameService gameService;
     private final GameQueryService gameQueryService;
+    private final GameSseService gameSseService;
 
     @GetMapping("/history")
     public GameHistoryPage history(
@@ -84,6 +89,14 @@ public class GameController {
     @GetMapping("/{id}")
     public GameStateResponse get(@PathVariable Long id) {
         return gameService.get(id);
+    }
+
+    @GetMapping(value = "/{id}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> stream(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .header("Cache-Control", "no-store")
+                .header("X-Accel-Buffering", "no")
+                .body(gameSseService.subscribe(id, () -> gameService.get(id)));
     }
 
     /// # POST `/api/games/{id}/move`

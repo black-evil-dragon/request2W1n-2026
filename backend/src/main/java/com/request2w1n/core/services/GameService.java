@@ -65,6 +65,7 @@ public class GameService {
     private final BotClient botClient;
     private final GameTurnRepository gameTurns;
     private final GameRatingService ratings;
+    private final GameSseService gameSse;
 
     // * ======================== POST /api/games ========================
 
@@ -153,7 +154,7 @@ public class GameService {
         game.setCurrentTurn(randomColor());
         resetClock(game);
 
-        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+        return saveAndBroadcast(game);
     }
 
     // * ======================== GET /api/games/{id} ========================
@@ -188,14 +189,14 @@ public class GameService {
 
         requireTimeRemaining(game);
         playMove(game, request);
-        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+        return saveAndBroadcast(game);
     }
 
     public GameStateResponse setDifficulty(Long gameId, Long userId, BotDifficulty difficulty) {
         Game game = ownedBotGame(gameId, userId);
         if (game.getMode() != GameMode.BOT) throw ApiException.badRequest("Стратегии демопартии задаются при создании");
         game.setBotDifficulty(difficulty);
-        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+        return saveAndBroadcast(game);
     }
 
     public BotTurnResponse botTurn(Long gameId, Long userId, Long version) {
@@ -208,7 +209,7 @@ public class GameService {
         var candidate = chooseBotMove(game, RANDOM.nextLong());
         requireTimeRemaining(game);
         playMove(game, candidate.move());
-        return new BotTurnResponse(GameStateResponse.from(gameRepository.saveAndFlush(game)),
+        return new BotTurnResponse(saveAndBroadcast(game),
                 candidate.move(), candidate.option());
     }
 
@@ -367,6 +368,7 @@ public class GameService {
         game.setFinishOfferedBy(null);
         advanceIfNoLegalMove(game);
         resetClock(game);
+        saveAndBroadcast(game);
     }
 
     @Transactional(readOnly = true)
@@ -393,7 +395,7 @@ public class GameService {
         game.setLeftBy(leavingColor);
         recalculateScores(game);
         completeGame(game, leavingColor == PlayerColor.BLACK ? GameResult.RED : GameResult.BLACK);
-        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+        return saveAndBroadcast(game);
     }
 
     private void resetClock(Game game) {
@@ -434,7 +436,7 @@ public class GameService {
             game.setStatus(GameStatus.FINISHED);
             game.setWinner(null); // ожидание отменено, сыгранной партии и ничьей не было
             game.setFinishOfferedBy(null);
-            return GameStateResponse.from(gameRepository.saveAndFlush(game));
+            return saveAndBroadcast(game);
         }
 
         if (game.getMode() == GameMode.LOCAL || game.getMode() == GameMode.DEMO) {
@@ -442,12 +444,12 @@ public class GameService {
                 throw ApiException.forbidden("Завершить локальную игру может только её создатель");
             }
             finish(game);
-            return GameStateResponse.from(gameRepository.saveAndFlush(game));
+            return saveAndBroadcast(game);
         }
 
         if (game.getMode() == GameMode.BOT) {
             if (game.getRedScore() >= game.getBlackScore()) finish(game);
-            return GameStateResponse.from(gameRepository.saveAndFlush(game));
+            return saveAndBroadcast(game);
         }
 
         // * ONLINE: предложить / согласиться
@@ -465,7 +467,13 @@ public class GameService {
             finish(game);
         }
 
-        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+        return saveAndBroadcast(game);
+    }
+
+    private GameStateResponse saveAndBroadcast(Game game) {
+        GameStateResponse state = GameStateResponse.from(gameRepository.saveAndFlush(game));
+        gameSse.broadcastAfterCommit(state);
+        return state;
     }
 
     // * ======================== Логика захвата и подсчёта ========================

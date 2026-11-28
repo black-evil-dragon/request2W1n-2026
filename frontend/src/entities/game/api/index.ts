@@ -37,17 +37,15 @@ export const gameApi = API.injectEndpoints({
 
         makeMove: build.mutation<Game, { id: number; move: MoveRequest }>({
             query: ({ id, move }) => ({ url: GAME_API.MOVE(id), method: 'POST', body: move }),
-            invalidatesTags: (_r, _e, { id }) => ['GameList', 'Leaderboard', { type: 'Game', id }],
+            invalidatesTags: ['GameList', 'Leaderboard'],
         }),
 
         setBotDifficulty: build.mutation<Game, { id: number; difficulty: BotDifficulty }>({
             query: ({ id, difficulty }) => ({ url: GAME_API.BOT_DIFFICULTY(id), method: 'PATCH', body: { difficulty } }),
-            invalidatesTags: (_r, _e, { id }) => [{ type: 'Game', id }],
         }),
 
         playBotTurn: build.mutation<BotTurn, { id: number; version: number }>({
             query: ({ id, version }) => ({ url: GAME_API.BOT_TURN(id), method: 'POST', body: { version } }),
-            invalidatesTags: (_r, _e, { id }) => [{ type: 'Game', id }],
         }),
 
         playBotDemo: build.mutation<BotDemo, DemoPosition>({
@@ -56,12 +54,12 @@ export const gameApi = API.injectEndpoints({
 
         finishGame: build.mutation<Game, number>({
             query: (id) => ({ url: GAME_API.FINISH(id), method: 'POST' }),
-            invalidatesTags: (_r, _e, id) => ['GameList', 'Leaderboard', { type: 'Game', id }],
+            invalidatesTags: ['GameList', 'Leaderboard'],
         }),
 
         leaveGame: build.mutation<Game, number>({
             query: (id) => ({ url: GAME_API.LEAVE(id), method: 'POST' }),
-            invalidatesTags: (_r, _e, id) => ['GameList', 'Leaderboard', { type: 'Game', id }],
+            invalidatesTags: ['GameList', 'Leaderboard'],
         }),
     }),
     overrideExisting: false,

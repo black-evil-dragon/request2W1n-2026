@@ -37,7 +37,8 @@ class GameServiceTest {
                         new BotMovePlanner(validator),
                         mock(BotClient.class),
                         mock(com.request2w1n.core.repositories.GameTurnRepository.class),
-                        mock(GameRatingService.class));
+                        mock(GameRatingService.class),
+                        mock(GameSseService.class));
         owner = user(1);
         game = new Game();
         game.setId(42L);

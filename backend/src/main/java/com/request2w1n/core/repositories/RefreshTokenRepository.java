@@ -1,6 +1,7 @@
 package com.request2w1n.core.repositories;
 
 import com.request2w1n.core.models.RefreshToken;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +16,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
+    @EntityGraph(attributePaths = "user")
     Optional<RefreshToken> findByTokenHashAndIpAddressAndIsActiveTrueAndExpiresAtAfter(
         String tokenHash,
         String ipAddress,

@@ -22,6 +22,7 @@ export const GAME_API = {
     LIST: '/api/games',
     CREATE: '/api/games',
     GET_BY_ID: (id: ID) => `/api/games/${id}`,
+    STREAM: (id: ID) => `/api/games/${id}/stream`,
     JOIN: (id: ID) => `/api/games/${id}/join`,
     MOVE: (id: ID) => `/api/games/${id}/move`,
     FINISH: (id: ID) => `/api/games/${id}/finish`,
