@@ -1,11 +1,11 @@
 package com.request2w1n.core.services;
 
-import com.request2w1n.core.exception.ApiException;
-import org.springframework.http.HttpStatus;
 import com.request2w1n.core.dto.CreateGameRequest;
 import com.request2w1n.core.dto.GameShortResponse;
 import com.request2w1n.core.dto.GameStateResponse;
+import com.request2w1n.core.dto.LeaderboardEntryResponse;
 import com.request2w1n.core.dto.MoveRequest;
+import com.request2w1n.core.exception.ApiException;
 import com.request2w1n.core.models.BoardState;
 import com.request2w1n.core.models.Game;
 import com.request2w1n.core.models.User;
@@ -14,30 +14,26 @@ import com.request2w1n.core.models.enums.GameResult;
 import com.request2w1n.core.models.enums.GameStatus;
 import com.request2w1n.core.models.enums.PlayerColor;
 import com.request2w1n.core.repositories.GameRepository;
+import com.request2w1n.core.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 import java.util.stream.IntStream;
 
 /**
- * Прикладная логика партии: создание, лобби, подключение, ход, завершение.
+ * Прикладная логика партии: создание, лобби, подключение, ход, завершение, рейтинг.
  * Читается сверху вниз в порядке эндпоинтов контроллера.
  * <p>
  * Геометрия проверки, захвата и подсчёта общая: {@link PolygonGeometry}.
  * {@link BoardState} остаётся чистой структурой данных, без методов-вычислений.
- * <p>
- * Режим ONLINE синхронизируется коротким polling'ом: фронт раз в секунду дергает
- * {@code GET /api/games/{id}}. Отсюда два следствия, заложенных в код:
- * <ul>
- *     <li>запросы двух игроков приходят одновременно → в {@link Game} есть {@code @Version};</li>
- *     <li>любое устаревшее состояние на фронте самоисправляется следующим опросом,
- *     поэтому предложение завершить игру сбрасывается обычным ходом.</li>
- * </ul>
  */
 @Service
 @Transactional
@@ -47,6 +43,7 @@ public class GameService {
     private static final Random RANDOM = new Random();
 
     private final GameRepository gameRepository;
+    private final UserRepository userRepository;
     private final CurrentUserService currentUserService;
     private final PolygonValidationService polygonValidationService;
     private final GameMoveAvailability moveAvailability;
@@ -85,12 +82,49 @@ public class GameService {
     // * ======================== GET /api/games/waiting ========================
 
     /**
-     * Лобби: открытые ONLINE-игры.
+     * Лобби: открытые ONLINE-игры, отсортированные по близости рейтинга.
      */
     @Transactional(readOnly = true)
-    public List<GameShortResponse> waiting() {
+    public List<GameShortResponse> waiting(Long userId) {
+        int myRating = ratingOf(userId);
+
         return gameRepository.findByStatusAndModeOrderByCreatedAtDesc(GameStatus.WAITING, GameMode.ONLINE).stream()
+            .sorted(Comparator.comparingInt((Game game) -> ratingGap(game, myRating)))
             .map(GameShortResponse::from)
+            .toList();
+    }
+
+    // * ======================== POST /api/games/matchmaking ========================
+
+    /**
+     * Нахождение открытой ONLINE-игры с минимальной разницей в рейтинге или создание новой.
+     */
+    public GameStateResponse matchmaking(CreateGameRequest request, long userId) {
+        int myRating = ratingOf(userId);
+
+        Game best = gameRepository.findByStatusAndModeOrderByCreatedAtDesc(GameStatus.WAITING, GameMode.ONLINE).stream()
+            .filter(game -> game.getSize() == request.size())
+            .filter(game -> !Objects.equals(userId, idOf(game.getBlackPlayer()))
+                && !Objects.equals(userId, idOf(game.getRedPlayer())))
+            .min(Comparator.comparingInt((Game game) -> ratingGap(game, myRating)))
+            .orElse(null);
+
+        if (best == null) {
+            CreateGameRequest online = new CreateGameRequest(request.size(), GameMode.ONLINE);
+            return create(online, userId);
+        }
+        return join(best.getId(), userId);
+    }
+
+    // * ======================== GET /api/leaderboard ========================
+
+    /**
+     * Таблица лидеров (топ-20 по рейтингу).
+     */
+    @Transactional(readOnly = true)
+    public List<LeaderboardEntryResponse> leaderboard() {
+        return userRepository.findAllByOrderByRatingDesc(PageRequest.of(0, 20)).stream()
+            .map(LeaderboardEntryResponse::from)
             .toList();
     }
 
@@ -133,14 +167,19 @@ public class GameService {
         return GameStateResponse.from(getGame(gameId));
     }
 
+    // * ======================== GET /api/games/my ========================
+
+    @Transactional(readOnly = true)
+    public List<GameStateResponse> myActiveGames(Long userId) {
+        return gameRepository.findActiveByUserId(userId).stream()
+            .map(GameStateResponse::from)
+            .toList();
+    }
+
     // * ======================== POST /api/games/{id}/move ========================
 
     /**
      * Ход: точка и/или стена.
-     * <p>
-     * Стена валидна -> захваченные территории переходят игроку, вложенные стены стираются,
-     * точки внутри новой территории перекрашиваются в цвет игрока, ход остаётся за ним.
-     * Иначе — ход переходит сопернику.
      */
     public GameStateResponse move(Long gameId, MoveRequest request, Long userId) {
         Game game = getGameForUpdate(gameId);
@@ -199,8 +238,8 @@ public class GameService {
                 throw ApiException.badRequest(result.error());
             }
 
-            // * Сохраняем границу от валидатора: без дубликата первой вершины
-            // * Стена построена -> после захвата ход остаётся у игрока (внеочередной)
+            // Сохраняем границу от валидатора: без дубликата первой вершины
+            // Стена построена -> после захвата ход остаётся у игрока (внеочередной)
             board = applyCapture(board, new BoardState.Wall(mover, result.boundary()), result.capturedWalls());
         }
 
@@ -209,15 +248,12 @@ public class GameService {
         // Счёт всегда пересчитывается из стен — без накопления ошибок
         game.setBlackScore(scoreOf(board, PlayerColor.BLACK));
         game.setRedScore(scoreOf(board, PlayerColor.RED));
-
-        // * Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
+        // Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
         game.setFinishOfferedBy(null);
-
         // Стена построена — внеочередной ход, иначе передаём сопернику
         if (!hasWall) {
             game.setCurrentTurn(mover.opponent());
         }
-
         // Отсутствие свободных точек ещё не означает конец: по ТЗ можно ходить одной стеной.
         if (!hasFreePoint(board, game.getSize()) && !moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn())) {
             if (moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn().opponent())) {
@@ -226,18 +262,14 @@ public class GameService {
                 finish(game);
             }
         }
-
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
     }
-
     // * ======================== POST /api/games/{id}/finish ========================
-
     /**
      * LOCAL — завершает сразу. ONLINE — предложение и подтверждение соперником.
      */
     public GameStateResponse finish(Long gameId, Long userId) {
         Game game = getGameForUpdate(gameId);
-
         requireParticipant(game, userId);
         if (game.getStatus() == GameStatus.FINISHED) {
             return GameStateResponse.from(game);
@@ -248,7 +280,6 @@ public class GameService {
             game.setFinishOfferedBy(null);
             return GameStateResponse.from(gameRepository.saveAndFlush(game));
         }
-
         if (game.getMode() == GameMode.LOCAL) {
             if (!Objects.equals(userId, idOf(game.getBlackPlayer()))) {
                 throw ApiException.forbidden("Завершить локальную игру может только её создатель");
@@ -256,13 +287,11 @@ public class GameService {
             finish(game);
             return GameStateResponse.from(gameRepository.saveAndFlush(game));
         }
-
-        // * ONLINE: предложить / согласиться
+        // ONLINE: предложить / согласиться
         PlayerColor playerColor = colorOf(game, userId);
         if (playerColor == null) {
             throw ApiException.forbidden("Вы не участвуете в этой игре");
         }
-
         PlayerColor offeredBy = game.getFinishOfferedBy();
         if (offeredBy == null) {
             game.setFinishOfferedBy(playerColor);
@@ -271,17 +300,10 @@ public class GameService {
         } else {
             finish(game);
         }
-
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
     }
-
     // * ======================== Логика захвата и подсчёта ========================
-
-    /**
-     * Применяет захват территории: удаляет поглощённые стены, добавляет новую
-     * и перекрашивает точки противника, оказавшиеся строго внутри новой границы.
-     */
-    private BoardState applyCapture(BoardState board, BoardState.Wall newWall, List<Integer> capturedWalls) {
+    private BoardState applyCapture(BoardState board, BoardState.Wall newWall, List capturedWalls) {
         List<BoardState.Wall> nextWalls = new ArrayList<>();
         for (int i = 0; i < board.walls().size(); i++) {
             if (!capturedWalls.contains(i + 1)) {
@@ -289,11 +311,9 @@ public class GameService {
             }
         }
         nextWalls.add(newWall);
-
         List<BoardState.Point> nextPoints = new ArrayList<>();
         PlayerColor newOwner = newWall.owner();
         List<BoardState.Coords> boundary = newWall.boundary();
-
         for (BoardState.Point p : board.points()) {
             if (p.color() != newOwner && PolygonGeometry.strictlyInside(p.x(), p.y(), boundary)) {
                 nextPoints.add(new BoardState.Point(p.x(), p.y(), newOwner));
@@ -301,21 +321,17 @@ public class GameService {
                 nextPoints.add(p);
             }
         }
-
         return new BoardState(List.copyOf(nextPoints), List.copyOf(nextWalls));
     }
-
     private double scoreOf(BoardState board, PlayerColor color) {
         return board.walls().stream()
             .filter(wall -> wall.owner() == color)
             .mapToDouble(wall -> PolygonGeometry.area(wall.boundary()))
             .sum();
     }
-
     private boolean isInsideAnyWall(BoardState board, int x, int y) {
         return board.walls().stream().anyMatch(wall -> PolygonGeometry.strictlyInside(x, y, wall.boundary()));
     }
-
     private void validateNewPoint(Game game, BoardState board, int x, int y) {
         if (x < 0 || y < 0 || x > game.getSize() || y > game.getSize()) {
             throw ApiException.badRequest("Точка (" + x + ", " + y + ") вне поля");
@@ -327,19 +343,16 @@ public class GameService {
             throw ApiException.badRequest("Нельзя ставить точку внутри захваченной территории");
         }
     }
-
     private boolean hasFreePoint(BoardState board, int size) {
         return IntStream.rangeClosed(0, size).anyMatch(y ->
             IntStream.rangeClosed(0, size).anyMatch(x -> !board.hasPoint(x, y) && !isInsideAnyWall(board, x, y))
         );
     }
-
     private void finish(Game game) {
         game.setBlackScore(scoreOf(game.getBoardState(), PlayerColor.BLACK));
         game.setRedScore(scoreOf(game.getBoardState(), PlayerColor.RED));
         game.setStatus(GameStatus.FINISHED);
         game.setFinishOfferedBy(null);
-
         if (game.getBlackScore() > game.getRedScore()) {
             game.setWinner(GameResult.BLACK);
         } else if (game.getRedScore() > game.getBlackScore()) {
@@ -347,22 +360,19 @@ public class GameService {
         } else {
             game.setWinner(GameResult.DRAW);
         }
+        if (game.getMode() == GameMode.ONLINE
+            && game.getBlackPlayer() != null
+            && game.getRedPlayer() != null) {
+            applyElo(game);
+        }
     }
-
-    // * ======================== Доступ ========================
-
-    /**
-     * LOCAL — ходить может только создатель партии (за одним компьютером двое играют
-     * через один аккаунт, а сторонний пользователь не должен вмешиваться).
-     * ONLINE — только тот, чей сейчас цвет.
-     */
+    // * ======================== Доступ и рейтинг ========================
     private boolean canMove(Game game, Long userId) {
         if (game.getMode() == GameMode.LOCAL) {
             return Objects.equals(userId, idOf(game.getBlackPlayer()));
         }
         return colorOf(game, userId) == game.getCurrentTurn();
     }
-
     private PlayerColor colorOf(Game game, Long userId) {
         if (Objects.equals(userId, idOf(game.getBlackPlayer()))) {
             return PlayerColor.BLACK;
@@ -372,27 +382,48 @@ public class GameService {
         }
         return null;
     }
-
+    private int ratingGap(Game game, int myRating) {
+        User creator = game.getBlackPlayer() != null ? game.getBlackPlayer() : game.getRedPlayer();
+        if (creator == null) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.abs(creator.getRating() - myRating);
+    }
+    private void applyElo(Game game) {
+        User black = game.getBlackPlayer();
+        User red = game.getRedPlayer();
+        int ratingA = black.getRating();
+        int ratingB = red.getRating();
+        double expectedBlack = 1.0 / (1.0 + Math.pow(10.0, (ratingB - ratingA) / 400.0));
+        double expectedRed = 1.0 - expectedBlack;
+        double scoreBlack = switch (game.getWinner()) {
+            case BLACK -> 1.0;
+            case RED -> 0.0;
+            case DRAW -> 0.5;
+        };
+        double scoreRed = 1.0 - scoreBlack;
+        black.setRating(Math.max(0, ratingA + (int) Math.round(30 * (scoreBlack - expectedBlack))));
+        red.setRating(Math.max(0, ratingB + (int) Math.round(30 * (scoreRed - expectedRed))));
+    }
     private Long idOf(User user) {
         return user == null ? null : user.getId();
     }
-
+    private int ratingOf(Long userId) {
+        return currentUserService.getById(userId).getRating();
+    }
     private void requireParticipant(Game game, Long userId) {
         if (colorOf(game, userId) == null) {
             throw ApiException.forbidden("Вы не участвуете в этой игре");
         }
     }
-
     private Game getGameForUpdate(Long gameId) {
         return gameRepository.findForUpdate(gameId)
             .orElseThrow(() -> ApiException.notFound("Игра не найдена: " + gameId));
     }
-
     private Game getGame(Long gameId) {
         return gameRepository.findById(gameId)
             .orElseThrow(() -> ApiException.notFound("Игра не найдена: " + gameId));
     }
-
     private PlayerColor randomColor() {
         return RANDOM.nextBoolean() ? PlayerColor.BLACK : PlayerColor.RED;
     }

@@ -1,6 +1,5 @@
 package com.request2w1n.core.dto;
 
-
 import com.request2w1n.core.models.Game;
 import com.request2w1n.core.models.User;
 import com.request2w1n.core.models.enums.GameMode;
@@ -17,6 +16,7 @@ public record GameShortResponse(
     GameMode mode,
     Long creatorId,
     String creatorEmail,
+    int creatorRating,
     LocalDateTime createdAt,
     GameStatus status,
     Long blackPlayerId,
@@ -32,6 +32,7 @@ public record GameShortResponse(
             game.getMode(),
             creator == null ? null : creator.getId(),
             creator == null ? null : creator.getEmail(),
+            creator == null ? 1000 : creator.getRating(),
             game.getCreatedAt(),
             game.getStatus(),
             game.getBlackPlayer() == null ? null : game.getBlackPlayer().getId(),
