@@ -1,5 +1,5 @@
 import { API, GAME_API } from '@shared/api'
-import type { BotDemo, BotDifficulty, BotTurn, CreateGameRequest, DemoPosition, Game, ListGamesParams, MoveRequest } from '../model/types'
+import type { BotDemo, BotDifficulty, BotTurn, CreateGameRequest, DemoPosition, Game, GameHistoryPage, GameReplayPage, ListGamesParams, MoveRequest } from '../model/types'
 
 export const gameApi = API.injectEndpoints({
     endpoints: (build) => ({
@@ -16,6 +16,15 @@ export const gameApi = API.injectEndpoints({
             providesTags: (_r, _e, id) => [{ type: 'Game', id }],
         }),
 
+        gameHistory: build.query<GameHistoryPage, number>({
+            query: (page) => ({ url: GAME_API.HISTORY, params: { page } }),
+            providesTags: ['GameList'],
+        }),
+
+        gameReplay: build.query<GameReplayPage, { id: number; after: number }>({
+            query: ({ id, after }) => ({ url: GAME_API.REPLAY(id), params: { after } }),
+        }),
+
         createGame: build.mutation<Game, CreateGameRequest>({
             query: (body) => ({ url: GAME_API.CREATE, method: 'POST', body }),
             invalidatesTags: ['GameList'],
@@ -28,7 +37,7 @@ export const gameApi = API.injectEndpoints({
 
         makeMove: build.mutation<Game, { id: number; move: MoveRequest }>({
             query: ({ id, move }) => ({ url: GAME_API.MOVE(id), method: 'POST', body: move }),
-            invalidatesTags: (_r, _e, { id }) => [{ type: 'Game', id }],
+            invalidatesTags: (_r, _e, { id }) => ['GameList', { type: 'Game', id }],
         }),
 
         setBotDifficulty: build.mutation<Game, { id: number; difficulty: BotDifficulty }>({
@@ -49,6 +58,11 @@ export const gameApi = API.injectEndpoints({
             query: (id) => ({ url: GAME_API.FINISH(id), method: 'POST' }),
             invalidatesTags: (_r, _e, id) => ['GameList', { type: 'Game', id }],
         }),
+
+        leaveGame: build.mutation<Game, number>({
+            query: (id) => ({ url: GAME_API.LEAVE(id), method: 'POST' }),
+            invalidatesTags: (_r, _e, id) => ['GameList', { type: 'Game', id }],
+        }),
     }),
     overrideExisting: false,
 })
@@ -63,4 +77,7 @@ export const {
     useSetBotDifficultyMutation,
     usePlayBotTurnMutation,
     usePlayBotDemoMutation,
+    useGameHistoryQuery,
+    useGameReplayQuery,
+    useLeaveGameMutation,
 } = gameApi

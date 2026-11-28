@@ -74,7 +74,7 @@ export function useGameInteraction(game: Game, user: User | null) {
 
     useEffect(() => {
         setDraft({ kind: 'none' })
-    }, [game.currentTurn, game.status])
+    }, [game.currentTurn, game.status, game.turnDeadline, game.turnNumber])
 
     return {
         draft,

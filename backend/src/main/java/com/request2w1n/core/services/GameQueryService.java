@@ -1,6 +1,7 @@
 package com.request2w1n.core.services;
 
 import com.request2w1n.core.dto.GameFilter;
+import com.request2w1n.core.dto.GameHistoryPage;
 import com.request2w1n.core.dto.GameStateResponse;
 import com.request2w1n.core.models.Game;
 import com.request2w1n.core.repositories.GameRepository;
@@ -23,6 +24,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class GameQueryService {
     private final GameRepository games;
+
+    public GameHistoryPage history(Long userId, int page) {
+        var history = games.findHistory(userId, PageRequest.of(page, 20));
+        return new GameHistoryPage(history.getContent(), history.hasNext());
+    }
 
     public List<GameStateResponse> list(GameFilter filter, int page, int limit) {
         Specification<Game> specification =

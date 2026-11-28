@@ -6,21 +6,27 @@ import com.request2w1n.core.dto.CreateGameRequest;
 import com.request2w1n.core.dto.GameShortResponse;
 import com.request2w1n.core.dto.GameStateResponse;
 import com.request2w1n.core.dto.MoveRequest;
+import com.request2w1n.core.dto.GameReplayPage;
 import com.request2w1n.core.dto.bot.BotDemoResponse;
 import com.request2w1n.core.dto.bot.BotTurnResponse;
 import com.request2w1n.core.models.enums.BotDifficulty;
 import com.request2w1n.core.models.BoardState;
 import com.request2w1n.core.models.Game;
+import com.request2w1n.core.models.GameTurn;
 import com.request2w1n.core.models.User;
 import com.request2w1n.core.models.enums.GameMode;
 import com.request2w1n.core.models.enums.GameResult;
 import com.request2w1n.core.models.enums.GameStatus;
 import com.request2w1n.core.models.enums.PlayerColor;
+import com.request2w1n.core.models.enums.TurnTime;
 import com.request2w1n.core.repositories.GameRepository;
+import com.request2w1n.core.repositories.GameTurnRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -55,6 +61,7 @@ public class GameService {
     private final GameMoveAvailability moveAvailability;
     private final BotMovePlanner botPlanner;
     private final BotClient botClient;
+    private final GameTurnRepository gameTurns;
 
     // * ======================== POST /api/games ========================
 
@@ -70,6 +77,8 @@ public class GameService {
         game.setMode(request.mode());
         game.setBoardState(BoardState.empty());
         game.setCurrentTurn(randomColor());
+        game.setTurnTime(Objects.requireNonNullElse(request.turnTime(), TurnTime.UNLIMITED));
+        game.setReplayEnabled(true);
 
         if (request.mode() == GameMode.BOT) {
             game.setStatus(GameStatus.IN_PROGRESS);
@@ -89,6 +98,7 @@ public class GameService {
             }
         }
 
+        resetClock(game);
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
     }
 
@@ -132,6 +142,7 @@ public class GameService {
 
         game.setStatus(GameStatus.IN_PROGRESS);
         game.setCurrentTurn(randomColor());
+        resetClock(game);
 
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
     }
@@ -166,7 +177,8 @@ public class GameService {
             throw ApiException.badRequest("Сейчас ход другого игрока");
         }
 
-        applyMove(game, request);
+        requireTimeRemaining(game);
+        playMove(game, request);
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
     }
 
@@ -181,8 +193,10 @@ public class GameService {
         if (game.getCurrentTurn() != PlayerColor.RED || !Objects.equals(game.getVersion(), version)) {
             throw new ApiException(HttpStatus.CONFLICT, "STALE_BOT_TURN", "Позиция уже изменилась");
         }
+        requireTimeRemaining(game);
         var candidate = chooseBotMove(game, RANDOM.nextLong());
-        applyMove(game, candidate.move());
+        requireTimeRemaining(game);
+        playMove(game, candidate.move());
         return new BotTurnResponse(GameStateResponse.from(gameRepository.saveAndFlush(game)),
                 candidate.move(), candidate.option());
     }
@@ -238,10 +252,18 @@ public class GameService {
         return game;
     }
 
-    private void applyMove(Game game, MoveRequest request) {
+    private void playMove(Game game, MoveRequest request) {
+        PlayerColor actor = game.getCurrentTurn();
+        Double wallArea = applyMove(game, request);
+        resetClock(game);
+        recordTurn(game, actor, wallArea);
+    }
+
+    private Double applyMove(Game game, MoveRequest request) {
         PlayerColor mover = game.getCurrentTurn();
         BoardState board = game.getBoardState();
         boolean hasWall = request.boundary() != null && !request.boundary().isEmpty();
+        Double wallArea = null;
 
         if ((request.x() == null) != (request.y() == null)) {
             throw ApiException.badRequest("Передайте обе координаты точки");
@@ -288,6 +310,7 @@ public class GameService {
             // * Сохраняем границу от валидатора: без дубликата первой вершины
             // * Стена построена -> после захвата ход остаётся у игрока (внеочередной)
             board = applyCapture(board, new BoardState.Wall(mover, result.boundary()), result.capturedWalls());
+            wallArea = PolygonGeometry.area(result.boundary());
         }
 
         game.setBoardState(board);
@@ -303,7 +326,12 @@ public class GameService {
         game.setExtraTurn(extraTurn);
         if (!extraTurn) game.setCurrentTurn(mover.opponent());
 
-        // Отсутствие свободных точек ещё не означает конец: по ТЗ можно ходить одной стеной.
+        advanceIfNoLegalMove(game);
+        return wallArea;
+    }
+
+    private void advanceIfNoLegalMove(Game game) {
+        BoardState board = game.getBoardState();
         if (!hasFreePoint(board, game.getSize()) && !moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn())) {
             if (moveAvailability.hasWall(board, game.getSize(), game.getCurrentTurn().opponent())) {
                 game.setCurrentTurn(game.getCurrentTurn().opponent());
@@ -313,6 +341,65 @@ public class GameService {
             }
         }
 
+    }
+
+    public void expireTurn(Long id) {
+        var game = gameRepository.findForUpdate(id).orElse(null);
+        if (game == null || game.getStatus() != GameStatus.IN_PROGRESS || !deadlineReached(game)) return;
+        PlayerColor actor = game.getCurrentTurn();
+        game.setCurrentTurn(actor.opponent());
+        game.setExtraTurn(false);
+        game.setFinishOfferedBy(null);
+        advanceIfNoLegalMove(game);
+        resetClock(game);
+    }
+
+    @Transactional(readOnly = true)
+    public GameReplayPage replay(Long id, Long userId, int after) {
+        Game game = getGame(id);
+        requireParticipant(game, userId);
+        if (game.getStatus() != GameStatus.FINISHED) {
+            throw ApiException.badRequest("Повтор доступен после завершения партии");
+        }
+        if (!game.isReplayEnabled()) return new GameReplayPage(0, List.of());
+        var frames = gameTurns.findByGameIdAndTurnNumberGreaterThanOrderByTurnNumber(id, after, PageRequest.of(0, 100))
+                .stream().map(GameReplayPage.Frame::from).toList();
+        return new GameReplayPage(game.getTurnNumber(), frames);
+    }
+
+    public GameStateResponse leave(Long id, Long userId) {
+        Game game = getGameForUpdate(id);
+        requireParticipant(game, userId);
+        if (game.getStatus() == GameStatus.FINISHED) return GameStateResponse.from(game);
+        if (game.getStatus() == GameStatus.WAITING) return finish(id, userId);
+
+        PlayerColor leavingColor = colorOf(game, userId);
+        finish(game);
+        game.setLeftBy(leavingColor);
+        game.setWinner(leavingColor == PlayerColor.BLACK ? GameResult.RED : GameResult.BLACK);
+        return GameStateResponse.from(gameRepository.saveAndFlush(game));
+    }
+
+    private void resetClock(Game game) {
+        TurnTime time = game.getTurnTime();
+        game.setTurnDeadline(game.getStatus() == GameStatus.IN_PROGRESS && time.seconds() > 0
+                ? Instant.now().plusSeconds(time.seconds()) : null);
+    }
+
+    private boolean deadlineReached(Game game) {
+        return game.getTurnDeadline() != null && !game.getTurnDeadline().isAfter(Instant.now());
+    }
+
+    private void requireTimeRemaining(Game game) {
+        if (deadlineReached(game)) {
+            throw new ApiException(HttpStatus.CONFLICT, "TURN_EXPIRED", "Время на ход истекло");
+        }
+    }
+
+    private void recordTurn(Game game, PlayerColor actor, Double wallArea) {
+        if (!game.isReplayEnabled()) return;
+        game.setTurnNumber(game.getTurnNumber() + 1);
+        gameTurns.save(new GameTurn(game, actor, wallArea));
     }
 
     // * ======================== POST /api/games/{id}/finish ========================
@@ -429,6 +516,7 @@ public class GameService {
         game.setRedScore(scoreOf(game.getBoardState(), PlayerColor.RED));
         game.setStatus(GameStatus.FINISHED);
         game.setFinishOfferedBy(null);
+        game.setTurnDeadline(null);
 
         if (game.getBlackScore() > game.getRedScore()) {
             game.setWinner(GameResult.BLACK);

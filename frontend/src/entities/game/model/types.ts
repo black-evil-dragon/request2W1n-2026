@@ -5,6 +5,7 @@ export type GameMode = 'LOCAL' | 'ONLINE' | 'BOT'
 export type BotDifficulty = 'EASY' | 'MEDIUM' | 'MAX'
 export type DemoPosition = 'capture' | 'block'
 export type GameStatus = 'WAITING' | 'IN_PROGRESS' | 'FINISHED'
+export type TurnTime = 'UNLIMITED' | 'FAST' | 'STANDARD' | 'LONG'
 
 export interface Point {
     x: number
@@ -39,6 +40,12 @@ export interface Game {
     botDifficulty: BotDifficulty | null
     version: number
     finishOfferedBy: Color | null
+    turnTime: TurnTime
+    turnDeadline: string | null
+    serverTime: string | null
+    leftBy: Color | null
+    replayEnabled: boolean
+    turnNumber: number
 
     points: PlacedPoint[]
     walls: Wall[]
@@ -57,6 +64,30 @@ export interface CreateGameRequest {
     size: number
     mode: GameMode
     botDifficulty?: BotDifficulty
+    turnTime?: TurnTime
+}
+
+export type GameHistoryEntry = Pick<Game,
+    'id' | 'size' | 'status' | 'winner' | 'leftBy' | 'blackPlayerId' | 'redPlayerId'>
+
+export interface GameHistoryPage {
+    games: GameHistoryEntry[]
+    hasNext: boolean
+}
+
+export interface ReplayFrame {
+    number: number
+    actor: Color
+    nextTurn: Color
+    wallArea: number | null
+    blackScore: number
+    redScore: number
+    board: Pick<Game, 'points' | 'walls'>
+}
+
+export interface GameReplayPage {
+    totalTurns: number
+    frames: ReplayFrame[]
 }
 
 export interface ListGamesParams {

@@ -8,7 +8,9 @@ import com.request2w1n.core.models.enums.GameMode;
 import com.request2w1n.core.models.enums.GameResult;
 import com.request2w1n.core.models.enums.GameStatus;
 import com.request2w1n.core.models.enums.PlayerColor;
+import com.request2w1n.core.models.enums.TurnTime;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -33,7 +35,13 @@ public record GameStateResponse(
     List<BoardState.Wall> walls,
     LocalDateTime createdAt,
     Long version,
-    BotDifficulty botDifficulty
+    BotDifficulty botDifficulty,
+    TurnTime turnTime,
+    Instant turnDeadline,
+    Instant serverTime,
+    PlayerColor leftBy,
+    boolean replayEnabled,
+    int turnNumber
 ) {
 
     public static GameStateResponse from(Game game) {
@@ -57,7 +65,13 @@ public record GameStateResponse(
             board.walls(),
             game.getCreatedAt(),
             game.getVersion(),
-            game.getBotDifficulty()
+            game.getBotDifficulty(),
+            game.getTurnTime(),
+            game.getTurnDeadline(),
+            game.getTurnDeadline() == null ? null : Instant.now(),
+            game.getLeftBy(),
+            game.isReplayEnabled(),
+            game.getTurnNumber()
         );
     }
 }

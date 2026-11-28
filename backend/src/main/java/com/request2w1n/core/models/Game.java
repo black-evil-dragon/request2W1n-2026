@@ -6,6 +6,7 @@ import com.request2w1n.core.models.enums.GameMode;
 import com.request2w1n.core.models.enums.GameResult;
 import com.request2w1n.core.models.enums.GameStatus;
 import com.request2w1n.core.models.enums.PlayerColor;
+import com.request2w1n.core.models.enums.TurnTime;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -14,6 +15,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 /**
@@ -84,6 +86,23 @@ public class Game {
 
     @Column(name = "extra_turn", nullable = false)
     private boolean extraTurn;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "turn_time", nullable = false, length = 12)
+    private TurnTime turnTime = TurnTime.UNLIMITED;
+
+    @Column(name = "turn_deadline")
+    private Instant turnDeadline;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "left_by", length = 8)
+    private PlayerColor leftBy;
+
+    @Column(name = "replay_enabled", nullable = false)
+    private boolean replayEnabled;
+
+    @Column(name = "turn_number", nullable = false)
+    private int turnNumber;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

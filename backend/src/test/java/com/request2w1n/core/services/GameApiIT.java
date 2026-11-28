@@ -147,6 +147,88 @@ class GameApiIT {
     }
 
     @Test
+    void appliesTurnPresetsStartsAfterJoinAndPassesExpiredTurns() throws Exception {
+        var owner = user("owner");
+        var opponent = user("opponent");
+        for (var preset : Map.of("FAST", 10, "STANDARD", 30, "LONG", 60).entrySet()) {
+            var game = call(owner, "POST", "/api/games",
+                    Map.of("mode", "LOCAL", "size", 4, "turnTime", preset.getKey())).body();
+            var now = java.time.Instant.parse(game.path("serverTime").asString());
+            var deadline = java.time.Instant.parse(game.path("turnDeadline").asString());
+            assertEquals(preset.getValue() * 1000d, java.time.Duration.between(now, deadline).toMillis(), 1000);
+        }
+        assertTrue(create(owner, "LOCAL", 4).path("turnDeadline").isNull());
+        assertEquals(400, call(owner, "POST", "/api/games",
+                Map.of("mode", "LOCAL", "size", 4, "turnTime", "OTHER")).status());
+
+        var waiting = call(owner, "POST", "/api/games",
+                Map.of("mode", "ONLINE", "size", 4, "turnTime", "FAST")).body();
+        assertTrue(waiting.path("turnDeadline").isNull());
+        long room = id(waiting);
+        var joined = call(opponent, "POST", "/api/games/" + room + "/join", null).body();
+        assertFalse(joined.path("turnDeadline").isNull());
+        var actor = joined.path("currentTurn").asString();
+        long version = joined.path("version").asLong();
+        var mover = (actor.equals("BLACK") ? joined.path("blackPlayerId") : joined.path("redPlayerId"))
+                .asLong() == owner.id() ? owner : opponent;
+        jdbc.update("update games set turn_deadline = now() - interval '1 second' where id = ?", room);
+        assertEquals(409, call(mover, "POST", "/api/games/" + room + "/move",
+                Map.of("x", 0, "y", 0, "version", version)).status());
+        var advanced = get(owner, room);
+        for (int attempt = 0; attempt < 40 && advanced.path("version").asLong() == version; attempt++) {
+            Thread.sleep(75);
+            advanced = get(owner, room);
+        }
+        assertEquals(version + 1, advanced.path("version").asLong());
+        assertEquals(0, advanced.path("turnNumber").asInt());
+        assertNotEquals(actor, advanced.path("currentTurn").asString());
+        assertEquals(0, advanced.path("points").size());
+        assertEquals(200, call(mover, "POST", "/api/games/" + room + "/leave", null).status());
+        var frames = call(owner, "GET", "/api/games/" + room + "/replay", null).body().path("frames");
+        assertTrue(frames.isEmpty());
+    }
+
+    @Test
+    void archivesActualMovesAndShowsWhoLeftInHistory() throws Exception {
+        var owner = user("owner");
+        var other = user("other");
+        var created = create(owner, "LOCAL", 4);
+        long room = id(created);
+        String path = "/api/games/" + room;
+        assertEquals(400, call(owner, "GET", path + "/replay", null).status());
+
+        var polygon = coords(1, 0, 2, 0, 3, 1, 2, 2, 1, 1);
+        for (int i = 0; i < polygon.size() - 1; i++) {
+            var point = polygon.get(i);
+            assertEquals(200, call(owner, "POST", path + "/move",
+                    Map.of("x", point.x(), "y", point.y())).status());
+            assertEquals(200, call(owner, "POST", path + "/move", Map.of("x", i, "y", 4)).status());
+        }
+        var last = polygon.getLast();
+        assertEquals(200, call(owner, "POST", path + "/move",
+                Map.of("x", last.x(), "y", last.y(), "boundary", polygon)).status());
+        assertEquals(403, call(other, "POST", path + "/leave", null).status());
+        var left = call(owner, "POST", path + "/leave", null);
+        assertEquals(200, left.status());
+        assertEquals("BLACK", left.body().path("leftBy").asString());
+        assertEquals("RED", left.body().path("winner").asString());
+        assertEquals(403, call(other, "GET", path + "/replay", null).status());
+
+        var replay = call(owner, "GET", path + "/replay?after=8", null);
+        assertEquals(200, replay.status());
+        assertEquals(9, replay.body().path("totalTurns").asInt());
+        var frames = replay.body().path("frames");
+        assertEquals(1, frames.size());
+        assertEquals(9, frames.get(0).path("number").asInt());
+        assertEquals(2.5, frames.get(0).path("wallArea").asDouble());
+        assertEquals(1, frames.get(0).path("board").path("walls").size());
+        var history = call(owner, "GET", "/api/games/history", null).body().path("games");
+        assertEquals(room, history.get(0).path("id").asLong());
+        assertEquals("BLACK", history.get(0).path("leftBy").asString());
+        assertTrue(call(other, "GET", "/api/games/history", null).body().path("games").isEmpty());
+    }
+
+    @Test
     void participantFilterFindsCreatorInEitherSeatAndEmptyOtherSeat() throws Exception {
         var a = user("a");
         var response = create(a, "ONLINE", 4);

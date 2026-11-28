@@ -31,6 +31,13 @@ public class GameController {
     private final GameService gameService;
     private final GameQueryService gameQueryService;
 
+    @GetMapping("/history")
+    public GameHistoryPage history(
+            @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return gameQueryService.history(principal.id(), page);
+    }
+
     /// # GET `/api/games?status=WAITING&mode=ONLINE&size=10&mine=true&page=0&limit=50`
     @GetMapping
     public List<GameStateResponse> list(@Valid @ModelAttribute GameFilter filter,
@@ -110,6 +117,19 @@ public class GameController {
     @PostMapping("/bot/demo/{position}")
     public BotDemoResponse demonstrate(@PathVariable String position) {
         return gameService.demonstrate(position);
+    }
+
+    @GetMapping("/{id}/replay")
+    public GameReplayPage replay(@PathVariable Long id,
+            @RequestParam(defaultValue = "0") @Min(0) int after,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return gameService.replay(id, principal.id(), after);
+    }
+
+    @PostMapping("/{id}/leave")
+    public GameStateResponse leave(@PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return gameService.leave(id, principal.id());
     }
 
     /// # POST `/api/games/{id}/finish`
