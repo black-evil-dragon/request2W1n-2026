@@ -1,8 +1,5 @@
 export interface LeaderboardEntry {
-    playerId: string
+    id: number
     name: string
-    wins: number
-    losses: number
     rating: number
-    territoryAvg: number
 }

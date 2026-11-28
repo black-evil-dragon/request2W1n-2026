@@ -1,4 +1,4 @@
-import type { Game } from "../model/types";
+import { gameModeLabels, type Game } from "../model/types";
 
 export const GameSidebarCard = ({ game }: { game: Game }) => {
     return (<>
@@ -7,7 +7,7 @@ export const GameSidebarCard = ({ game }: { game: Game }) => {
             <div className="text-sm flex flex-col gap-1">
                 <div className="flex justify-between">
                     <span className="text-slate-500">Режим</span>
-                    <span className="font-medium">{game.mode === 'BOT' ? 'Против компьютера' : game.mode}</span>
+                    <span className="font-medium">{gameModeLabels[game.mode]}</span>
                 </div>
                 <div className="flex justify-between">
                     <span className="text-slate-500">Поле</span>

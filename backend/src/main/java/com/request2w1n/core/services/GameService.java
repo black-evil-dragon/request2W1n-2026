@@ -19,6 +19,7 @@ import com.request2w1n.core.models.enums.GameResult;
 import com.request2w1n.core.models.enums.GameStatus;
 import com.request2w1n.core.models.enums.PlayerColor;
 import com.request2w1n.core.models.enums.TurnTime;
+import com.request2w1n.core.models.enums.FirstPlayer;
 import com.request2w1n.core.repositories.GameRepository;
 import com.request2w1n.core.repositories.GameTurnRepository;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
@@ -62,6 +64,7 @@ public class GameService {
     private final BotMovePlanner botPlanner;
     private final BotClient botClient;
     private final GameTurnRepository gameTurns;
+    private final GameRatingService ratings;
 
     // * ======================== POST /api/games ========================
 
@@ -76,14 +79,14 @@ public class GameService {
         game.setSize(request.size());
         game.setMode(request.mode());
         game.setBoardState(BoardState.empty());
-        game.setCurrentTurn(randomColor());
+        game.setCurrentTurn(firstTurn(request));
+        game.setTreasures(generateTreasures(game.getSize(), Objects.requireNonNullElse(request.bonusPointsCount(), 0)));
         game.setTurnTime(Objects.requireNonNullElse(request.turnTime(), TurnTime.UNLIMITED));
         game.setReplayEnabled(true);
 
         if (request.mode() == GameMode.BOT) {
             game.setStatus(GameStatus.IN_PROGRESS);
             game.setBlackPlayer(creator);
-            game.setCurrentTurn(PlayerColor.BLACK);
             game.setBotDifficulty(request.botDifficulty() == null ? BotDifficulty.MEDIUM : request.botDifficulty());
         } else if (request.mode() == GameMode.LOCAL) {
             game.setStatus(GameStatus.IN_PROGRESS);
@@ -229,10 +232,11 @@ public class GameService {
 
     private BotMovePlanner.Candidate chooseBotMove(Game game, long seed) {
         var moves = botPlanner.candidates(game.getBoardState(), game.getSize(),
-                PlayerColor.RED, game.getBotDifficulty(), seed);
+                PlayerColor.RED, game.getBotDifficulty(), seed, game.getTreasures());
         if (moves.isEmpty()) {
             var boundary = moveAvailability.findWall(game.getBoardState(), game.getSize(), PlayerColor.RED);
-            var wall = botPlanner.wallOnly(game.getBoardState(), game.getSize(), PlayerColor.RED, boundary);
+            var wall = botPlanner.wallOnly(game.getBoardState(), game.getSize(), PlayerColor.RED, boundary,
+                    game.getTreasures());
             if (wall == null) throw ApiException.badRequest("У компьютера нет разрешённых ходов");
             moves = List.of(wall);
         }
@@ -316,8 +320,7 @@ public class GameService {
         game.setBoardState(board);
 
         // Счёт всегда пересчитывается из стен — без накопления ошибок
-        game.setBlackScore(scoreOf(board, PlayerColor.BLACK));
-        game.setRedScore(scoreOf(board, PlayerColor.RED));
+        recalculateScores(game);
 
         // * Игрок сделал обычный ход вместо ответа на предложение завершить — предложение снимается
         game.setFinishOfferedBy(null);
@@ -374,9 +377,9 @@ public class GameService {
         if (game.getStatus() == GameStatus.WAITING) return finish(id, userId);
 
         PlayerColor leavingColor = colorOf(game, userId);
-        finish(game);
         game.setLeftBy(leavingColor);
-        game.setWinner(leavingColor == PlayerColor.BLACK ? GameResult.RED : GameResult.BLACK);
+        recalculateScores(game);
+        completeGame(game, leavingColor == PlayerColor.BLACK ? GameResult.RED : GameResult.BLACK);
         return GameStateResponse.from(gameRepository.saveAndFlush(game));
     }
 
@@ -482,11 +485,10 @@ public class GameService {
         return new BoardState(List.copyOf(nextPoints), List.copyOf(nextWalls));
     }
 
-    private double scoreOf(BoardState board, PlayerColor color) {
-        return board.walls().stream()
-            .filter(wall -> wall.owner() == color)
-            .mapToDouble(wall -> PolygonGeometry.area(wall.boundary()))
-            .sum();
+    private void recalculateScores(Game game) {
+        var walls = game.getBoardState().walls();
+        game.setBlackScore(TerritoryScoring.score(walls, PlayerColor.BLACK, game.getTreasures()));
+        game.setRedScore(TerritoryScoring.score(walls, PlayerColor.RED, game.getTreasures()));
     }
 
     private boolean isInsideAnyWall(BoardState board, int x, int y) {
@@ -512,19 +514,17 @@ public class GameService {
     }
 
     private void finish(Game game) {
-        game.setBlackScore(scoreOf(game.getBoardState(), PlayerColor.BLACK));
-        game.setRedScore(scoreOf(game.getBoardState(), PlayerColor.RED));
+        recalculateScores(game);
+        int difference = Double.compare(game.getBlackScore(), game.getRedScore());
+        completeGame(game, difference == 0 ? GameResult.DRAW : difference > 0 ? GameResult.BLACK : GameResult.RED);
+    }
+
+    private void completeGame(Game game, GameResult winner) {
         game.setStatus(GameStatus.FINISHED);
         game.setFinishOfferedBy(null);
         game.setTurnDeadline(null);
-
-        if (game.getBlackScore() > game.getRedScore()) {
-            game.setWinner(GameResult.BLACK);
-        } else if (game.getRedScore() > game.getBlackScore()) {
-            game.setWinner(GameResult.RED);
-        } else {
-            game.setWinner(GameResult.DRAW);
-        }
+        game.setWinner(winner);
+        ratings.applyResult(game);
     }
 
     // * ======================== Доступ ========================
@@ -574,5 +574,24 @@ public class GameService {
 
     private PlayerColor randomColor() {
         return RANDOM.nextBoolean() ? PlayerColor.BLACK : PlayerColor.RED;
+    }
+
+    private PlayerColor firstTurn(CreateGameRequest request) {
+        if (request.mode() == GameMode.ONLINE) return randomColor();
+        FirstPlayer fallback = request.mode() == GameMode.BOT ? FirstPlayer.BLACK : FirstPlayer.RANDOM;
+        return switch (Objects.requireNonNullElse(request.firstPlayer(), fallback)) {
+            case RANDOM -> randomColor();
+            case BLACK -> PlayerColor.BLACK;
+            case RED -> PlayerColor.RED;
+        };
+    }
+
+    private List<BoardState.Coords> generateTreasures(int size, int count) {
+        if (count == 0) return List.of();
+        var cells = new ArrayList<BoardState.Coords>(size * size);
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++) cells.add(new BoardState.Coords(x, y));
+        Collections.shuffle(cells, RANDOM);
+        return List.copyOf(cells.subList(0, count));
     }
 }

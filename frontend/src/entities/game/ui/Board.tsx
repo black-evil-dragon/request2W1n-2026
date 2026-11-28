@@ -30,7 +30,7 @@ export function Board({
     highlightPoint,
     draftColor,
 }: BoardProps) {
-    const { size, points, walls, currentTurn } = game
+    const { size, points, walls, currentTurn, treasures = [] } = game
     const step = BOARD / size
     const viewSize = BOARD + PAD * 2
     const c = (v: number) => PAD + v * step
@@ -85,6 +85,15 @@ export function Board({
                         />
                     </g>
                 )
+            })}
+
+            {treasures.map(({ x, y }) => {
+                const cx = c(x + 0.5)
+                const cy = c(y + 0.5)
+                const d = step * 0.16
+                return <path key={`treasure-${x}-${y}`} aria-label="Клад"
+                    d={`M ${cx} ${cy - d} L ${cx + d} ${cy} L ${cx} ${cy + d} L ${cx - d} ${cy} Z`}
+                    fill="#fbbf24" stroke="#92400e" strokeWidth={step * 0.035} />
             })}
 
             {draftPath && draftPath.length > 1 && (

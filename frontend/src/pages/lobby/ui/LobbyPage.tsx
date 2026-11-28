@@ -7,6 +7,8 @@ import { CreateGameSettings } from '@features/create-game'
 
 import type { Game, GameMode, GameStatus } from '@entities/game'
 import {
+    gameModeLabels,
+    gameStatusLabels,
     useJoinGameMutation,
     useListGamesQuery
 } from '@entities/game'
@@ -30,8 +32,8 @@ export function LobbyPage() {
         mode: GameMode | ''
         mine: boolean
     }>({
-        status: 'WAITING',
-        mode: 'ONLINE',
+        status: '',
+        mode: '',
         mine: false,
     })
 
@@ -120,7 +122,7 @@ export function LobbyPage() {
                                         <td className="px-4 py-3 text-slate-500">
                                             {g.size}×{g.size}
                                         </td>
-                                        <td className="px-4 py-3 text-slate-500">{g.mode === 'BOT' ? 'Против компьютера' : g.mode}</td>
+                                        <td className="px-4 py-3 text-slate-500">{gameModeLabels[g.mode]}</td>
                                         <td className="px-4 py-3">
                                             <span
                                                 className={
@@ -131,7 +133,7 @@ export function LobbyPage() {
                                                             : 'px-2 py-1 rounded text-xs font-medium bg-slate-100 text-slate-600'
                                                 }
                                             >
-                                                {g.status}
+                                                {gameStatusLabels[g.status]}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 text-right">

@@ -17,6 +17,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * Партия игры «Точки».
@@ -65,6 +66,10 @@ public class Game {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "board_state", nullable = false, columnDefinition = "jsonb")
     private BoardState boardState = BoardState.empty();
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "treasures", nullable = false, columnDefinition = "jsonb")
+    private List<BoardState.Coords> treasures = List.of();
 
     @Column(name = "black_score", nullable = false)
     private double blackScore;

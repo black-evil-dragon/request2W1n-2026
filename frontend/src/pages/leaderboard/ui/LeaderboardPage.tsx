@@ -1,11 +1,11 @@
 import { useGetLeaderboardQuery } from '@entities/leaderboard'
 
 export function LeaderboardPage() {
-    const { data = [], isLoading, isError } = useGetLeaderboardQuery()
+    const { data = [], isLoading, isError } = useGetLeaderboardQuery(undefined, { refetchOnMountOrArgChange: true })
 
     return (
         <div className="max-w-3xl flex flex-col gap-6">
-            <h1 className="text-2xl font-semibold">Лидерборд</h1>
+            <h1 className="text-2xl font-semibold">Рейтинг игроков</h1>
 
             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 {isLoading && <div className="p-6 text-sm text-slate-500">Загрузка...</div>}
@@ -19,23 +19,15 @@ export function LeaderboardPage() {
                             <tr>
                                 <th className="text-left px-4 py-2 font-medium w-12">#</th>
                                 <th className="text-left px-4 py-2 font-medium">Игрок</th>
-                                <th className="text-right px-4 py-2 font-medium">Победы</th>
-                                <th className="text-right px-4 py-2 font-medium">Поражения</th>
-                                <th className="text-right px-4 py-2 font-medium">Рейтинг</th>
-                                <th className="text-right px-4 py-2 font-medium">Ср. территория</th>
+                                <th className="text-right px-4 py-2 font-medium">Эло</th>
                             </tr>
                         </thead>
                         <tbody>
                             {data.map((row, i) => (
-                                <tr key={row.playerId} className="border-t border-slate-100">
+                                <tr key={row.id} className="border-t border-slate-100">
                                     <td className="px-4 py-2 text-slate-400">{i + 1}</td>
                                     <td className="px-4 py-2 font-medium">{row.name}</td>
-                                    <td className="px-4 py-2 text-right text-emerald-600">{row.wins}</td>
-                                    <td className="px-4 py-2 text-right text-red-600">{row.losses}</td>
                                     <td className="px-4 py-2 text-right font-medium">{row.rating}</td>
-                                    <td className="px-4 py-2 text-right text-slate-500">
-                                        {row.territoryAvg.toFixed(1)}
-                                    </td>
                                 </tr>
                             ))}
                         </tbody>

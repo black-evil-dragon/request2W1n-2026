@@ -6,6 +6,19 @@ export type BotDifficulty = 'EASY' | 'MEDIUM' | 'MAX'
 export type DemoPosition = 'capture' | 'block'
 export type GameStatus = 'WAITING' | 'IN_PROGRESS' | 'FINISHED'
 export type TurnTime = 'UNLIMITED' | 'FAST' | 'STANDARD' | 'LONG'
+export type FirstPlayer = 'RANDOM' | Color
+
+export const gameStatusLabels: Record<GameStatus, string> = {
+    WAITING: 'Ожидание',
+    IN_PROGRESS: 'В процессе',
+    FINISHED: 'Завершена',
+}
+
+export const gameModeLabels: Record<GameMode, string> = {
+    LOCAL: 'Локально',
+    ONLINE: 'Онлайн',
+    BOT: 'Против компьютера',
+}
 
 export interface Point {
     x: number
@@ -46,6 +59,7 @@ export interface Game {
     leftBy: Color | null
     replayEnabled: boolean
     turnNumber: number
+    treasures: Point[]
 
     points: PlacedPoint[]
     walls: Wall[]
@@ -65,6 +79,8 @@ export interface CreateGameRequest {
     mode: GameMode
     botDifficulty?: BotDifficulty
     turnTime?: TurnTime
+    bonusPointsCount?: number
+    firstPlayer?: FirstPlayer
 }
 
 export type GameHistoryEntry = Pick<Game,
@@ -102,7 +118,7 @@ export interface ListGamesParams {
 
 export function getMyColor(game: Game, user: User | null): Color | null {
     if (!user) return null
-    if (game.mode === 'LOCAL') return game.currentTurn
+    if (game.mode === 'LOCAL') return game.blackPlayerId === Number(user.id) ? game.currentTurn : null
     if (game.blackPlayerId === Number(user.id)) return 'BLACK'
     if (game.redPlayerId === Number(user.id)) return 'RED'
     return null

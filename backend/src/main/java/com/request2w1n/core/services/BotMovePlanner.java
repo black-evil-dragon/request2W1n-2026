@@ -27,7 +27,7 @@ public class BotMovePlanner {
     public record Candidate(MoveRequest move, BotOption option) {}
 
     public List<Candidate> candidates(BoardState board, int size, PlayerColor color,
-                                      BotDifficulty difficulty, long seed) {
+                                      BotDifficulty difficulty, long seed, List<Coords> treasures) {
         Map<Coords, PlayerColor> points = colors(board);
         List<Candidate> moves = new ArrayList<>();
         for (int y = 0; y <= size; y++) {
@@ -40,12 +40,12 @@ public class BotMovePlanner {
                 int future = count(points, point, color, 2);
                 double threat = 0;
                 if (difficulty == BotDifficulty.MAX && enemy >= 2) {
-                    var attack = bestWall(board, size, points, point, color.opponent(), true);
+                    var attack = bestWall(board, size, points, point, color.opponent(), true, treasures);
                     if (attack != null) threat = attack.gain() + attack.removed();
                 }
                 moves.add(candidate(moves.size(), point, null, friendly, future, enemy, center, threat));
                 if (friendly >= 2) {
-                    var wall = bestWall(board, size, points, point, color, true);
+                    var wall = bestWall(board, size, points, point, color, true, treasures);
                     if (wall != null) {
                         moves.add(candidate(moves.size(), point, wall, friendly, future, enemy, center, threat));
                     }
@@ -55,7 +55,7 @@ public class BotMovePlanner {
         Set<Set<Coords>> seenWalls = new HashSet<>();
         for (BoardState.Point point : board.points()) {
             if (point.color() != color) continue;
-            var wall = bestWall(board, size, points, new Coords(point.x(), point.y()), color, false);
+            var wall = bestWall(board, size, points, new Coords(point.x(), point.y()), color, false, treasures);
             if (wall != null && seenWalls.add(Set.copyOf(wall.boundary()))) {
                 moves.add(candidate(moves.size(), null, wall, 0, 0, 0, 0, 0));
             }
@@ -76,16 +76,27 @@ public class BotMovePlanner {
                 moves.stream().map(Candidate::option).toList());
     }
 
-    Candidate wallOnly(BoardState board, int size, PlayerColor color, List<Coords> boundary) {
-        var wall = scoreWall(board, size, color, boundary);
+    Candidate wallOnly(BoardState board, int size, PlayerColor color, List<Coords> boundary, List<Coords> treasures) {
+        var wall = scoreWall(board, size, color, boundary, treasures);
         return wall == null ? null : candidate(0, null, wall, 0, 0, 0, 0, 0);
     }
 
-    private WallChoice scoreWall(BoardState board, int size, PlayerColor color, List<Coords> boundary) {
+    private WallChoice scoreWall(BoardState board, int size, PlayerColor color, List<Coords> boundary,
+                                 List<Coords> treasures) {
         double gain = PolygonGeometry.area(boundary);
         if (gain == 0) return null;
         var validation = validator.validateAndCapture(size, board.points(), board.walls(), boundary, color);
         if (!validation.valid()) return null;
+        if (!treasures.isEmpty()) {
+            var remaining = new ArrayList<>(board.walls());
+            validation.capturedWalls().reversed().forEach(number -> remaining.remove(number - 1));
+            remaining.add(new BoardState.Wall(color, validation.boundary()));
+            double gained = TerritoryScoring.score(remaining, color, treasures)
+                    - TerritoryScoring.score(board.walls(), color, treasures);
+            double lost = TerritoryScoring.score(board.walls(), color.opponent(), treasures)
+                    - TerritoryScoring.score(remaining, color.opponent(), treasures);
+            return new WallChoice(validation.boundary(), Math.max(0, gained), Math.max(0, lost));
+        }
         double removed = 0;
         for (int number : validation.capturedWalls()) {
             var wall = board.walls().get(number - 1);
@@ -127,10 +138,10 @@ public class BotMovePlanner {
     }
 
     private WallChoice bestWall(BoardState board, int size, Map<Coords, PlayerColor> points,
-                                Coords anchor, PlayerColor color, boolean place) {
+                                Coords anchor, PlayerColor color, boolean place, List<Coords> treasures) {
         if (count(points, anchor, color, 1) < 2) return null;
         var positioned = place ? board.withPoint(new BoardState.Point(anchor.x(), anchor.y(), color)) : board;
-        return new WallSearch(positioned, size, points, anchor, color).find();
+        return new WallSearch(positioned, size, points, anchor, color, treasures).find();
     }
 
     private final class WallSearch {
@@ -139,18 +150,21 @@ public class BotMovePlanner {
         private final Map<Coords, PlayerColor> points;
         private final Coords anchor;
         private final PlayerColor color;
+        private final List<Coords> treasures;
         private final List<Coords> path = new ArrayList<>();
         private final Set<Coords> visited = new HashSet<>();
         private int remaining;
         private WallChoice best;
         private boolean reachedPathLimit;
 
-        WallSearch(BoardState board, int size, Map<Coords, PlayerColor> points, Coords anchor, PlayerColor color) {
+        WallSearch(BoardState board, int size, Map<Coords, PlayerColor> points, Coords anchor, PlayerColor color,
+                   List<Coords> treasures) {
             this.board = board;
             this.size = size;
             this.points = points;
             this.anchor = anchor;
             this.color = color;
+            this.treasures = treasures;
         }
 
         WallChoice find() {
@@ -221,7 +235,7 @@ public class BotMovePlanner {
         }
 
         private void evaluate() {
-            var option = scoreWall(board, size, color, path);
+            var option = scoreWall(board, size, color, path, treasures);
             if (option != null && (best == null || option.impact() > best.impact())) best = option;
         }
     }

@@ -41,7 +41,8 @@ public record GameStateResponse(
     Instant serverTime,
     PlayerColor leftBy,
     boolean replayEnabled,
-    int turnNumber
+    int turnNumber,
+    List<BoardState.Coords> treasures
 ) {
 
     public static GameStateResponse from(Game game) {
@@ -71,7 +72,8 @@ public record GameStateResponse(
             game.getTurnDeadline() == null ? null : Instant.now(),
             game.getLeftBy(),
             game.isReplayEnabled(),
-            game.getTurnNumber()
+            game.getTurnNumber(),
+            game.getTreasures()
         );
     }
 }

@@ -12,7 +12,7 @@ import { clearAccessToken } from '@shared/utils/localStorage'
 const NAV = [
     { to: ROUTES.PROFILE, label: 'Профиль' },
     { to: ROUTES.LOBBY, label: 'Лобби' },
-    { to: ROUTES.LEADERBOARD, label: 'Лидерборд' },
+    { to: ROUTES.LEADERBOARD, label: 'Рейтинг' },
 ] as const
 
 export function AppLayout() {

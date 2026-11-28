@@ -229,6 +229,70 @@ class GameApiIT {
     }
 
     @Test
+    void createsUniqueTreasureCellsAndPersistsWeightedScoresInReplay() throws Exception {
+        var owner = user("owner");
+        var created = call(owner, "POST", "/api/games",
+                Map.of("mode", "LOCAL", "size", 4, "bonusPointsCount", 10, "firstPlayer", "RED"));
+        assertEquals(200, created.status());
+        assertEquals("RED", created.body().path("currentTurn").asString());
+        var cells = created.body().path("treasures");
+        assertEquals(10, cells.size());
+        var unique = new HashSet<List<Integer>>();
+        for (var cell : cells) {
+            int x = cell.path("x").asInt(), y = cell.path("y").asInt();
+            assertTrue(x >= 0 && x < 4 && y >= 0 && y < 4);
+            assertTrue(unique.add(List.of(x, y)));
+        }
+        assertEquals(400, call(owner, "POST", "/api/games",
+                Map.of("mode", "LOCAL", "size", 4, "bonusPointsCount", 11)).status());
+
+        var board = games.findById(id(created.body())).orElseThrow();
+        board.setTreasures(List.of(new Coords(0, 0)));
+        board.setBoardState(board(points(RED, coords(0, 0, 1, 0, 0, 1))));
+        games.saveAndFlush(board);
+        String path = "/api/games/" + board.getId();
+        var half = call(owner, "POST", path + "/move", Map.of("boundary", coords(0, 0, 1, 0, 0, 1)));
+        assertEquals(200, half.status());
+        assertEquals(2, half.body().path("redScore").asDouble());
+        assertEquals("RED", half.body().path("currentTurn").asString());
+        var full = call(owner, "POST", path + "/move",
+                Map.of("x", 1, "y", 1, "boundary", coords(0, 0, 1, 0, 1, 1, 0, 1)));
+        assertEquals(200, full.status());
+        assertEquals(5, full.body().path("redScore").asDouble());
+        assertEquals("BLACK", full.body().path("currentTurn").asString());
+        assertEquals(200, call(owner, "POST", path + "/finish", null).status());
+        var replay = call(owner, "GET", path + "/replay", null).body().path("frames");
+        assertEquals(2, replay.get(0).path("redScore").asDouble());
+        assertEquals(5, replay.get(1).path("redScore").asDouble());
+    }
+
+    @Test
+    void ratesCompletedOnlineMatchesExactlyOnceEvenWhenTheyFinishConcurrently() throws Exception {
+        var winner = user("winner");
+        var loser = user("loser");
+        long first = id(create(winner, "ONLINE", 4));
+        long second = id(create(winner, "ONLINE", 4));
+        for (long room : List.of(first, second))
+            assertEquals(200, call(loser, "POST", "/api/games/" + room + "/join", null).status());
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var one = pool.submit(() -> call(loser, "POST", "/api/games/" + first + "/leave", null));
+            var two = pool.submit(() -> call(loser, "POST", "/api/games/" + second + "/leave", null));
+            assertEquals(200, one.get(10, TimeUnit.SECONDS).status());
+            assertEquals(200, two.get(10, TimeUnit.SECONDS).status());
+        }
+        assertEquals(200, call(loser, "POST", "/api/games/" + second + "/leave", null).status());
+        long cancelled = id(create(winner, "ONLINE", 4));
+        assertEquals(200, call(winner, "POST", "/api/games/" + cancelled + "/finish", null).status());
+        long local = id(create(winner, "LOCAL", 4));
+        assertEquals(200, call(winner, "POST", "/api/games/" + local + "/finish", null).status());
+        var ranks = call(winner, "GET", "/api/leaderboard", null).body();
+        assertEquals(winner.id(), ranks.get(0).path("id").asLong());
+        assertEquals(1029, ranks.get(0).path("rating").asInt());
+        assertEquals(loser.id(), ranks.get(1).path("id").asLong());
+        assertEquals(971, ranks.get(1).path("rating").asInt());
+    }
+
+    @Test
     void participantFilterFindsCreatorInEitherSeatAndEmptyOtherSeat() throws Exception {
         var a = user("a");
         var response = create(a, "ONLINE", 4);

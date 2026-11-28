@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
-import { BotDifficultySelect, useCreateGameMutation, type BotDifficulty, type GameMode, type TurnTime } from "@entities/game";
+import { BotDifficultySelect, useCreateGameMutation, type BotDifficulty, type FirstPlayer, type GameMode, type TurnTime } from "@entities/game";
 import type { ID } from "@shared/api";
 
 interface CreateGameSettingsProps {
@@ -15,6 +15,8 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
     const [mode, setMode] = useState<GameMode>('LOCAL')
     const [difficulty, setDifficulty] = useState<BotDifficulty>('MEDIUM')
     const [turnTime, setTurnTime] = useState<TurnTime>('UNLIMITED')
+    const [bonusPointsCount, setBonusPointsCount] = useState<number | ''>(0)
+    const [firstPlayer, setFirstPlayer] = useState<FirstPlayer>('RANDOM')
     const dialog = useRef<HTMLDialogElement>(null)
 
     const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
@@ -25,7 +27,9 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
         }
         try {
             const created = await createGame({
-                size, mode, turnTime, botDifficulty: mode === 'BOT' ? difficulty : undefined,
+                size, mode, turnTime, bonusPointsCount: bonusPointsCount || 0,
+                firstPlayer: mode === 'ONLINE' ? undefined : firstPlayer,
+                botDifficulty: mode === 'BOT' ? difficulty : undefined,
             }).unwrap()
 
             dialog.current?.close()
@@ -45,7 +49,7 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
         </div>
         <dialog ref={dialog} aria-labelledby="create-game-title"
             onCancel={event => { if (creating) event.preventDefault() }}
-            className="fixed inset-0 m-auto w-[calc(100%_-_2rem)] max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl backdrop:bg-slate-950/40">
+            className="fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl backdrop:bg-slate-950/40">
             <form onSubmit={handleCreate} className="flex flex-col gap-4">
                 <h2 id="create-game-title" className="text-lg font-semibold">Новая комната</h2>
                 <label className="flex flex-col gap-1 text-sm">
@@ -77,7 +81,11 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
                     <span className="text-slate-500">Режим</span>
                     <select
                         value={mode}
-                        onChange={(e) => setMode(e.target.value as GameMode)}
+                        onChange={(e) => {
+                            const next = e.target.value as GameMode
+                            setMode(next)
+                            setFirstPlayer(next === 'BOT' ? 'BLACK' : 'RANDOM')
+                        }}
                         className="px-3 py-2 border rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
                     >
                         <option value="ONLINE">Онлайн</option>
@@ -85,6 +93,24 @@ export const CreateGameSettings = ({ onSuccess }: CreateGameSettingsProps) => {
                         <option value="BOT">Против компьютера</option>
                     </select>
                 </label>
+
+                <label className="flex flex-col gap-1 text-sm">
+                    <span className="text-slate-500">Количество кладов</span>
+                    <input type="number" required min={0} max={10} step={1} value={bonusPointsCount}
+                        onChange={event => setBonusPointsCount(event.target.value === '' ? '' : event.target.valueAsNumber)}
+                        className="w-24 rounded-md border px-3 py-2" />
+                    <span className="text-xs text-slate-600">Клетка с кладом даёт 5 очков, её половина — 2.</span>
+                </label>
+
+                {mode !== 'ONLINE' && <label className="flex flex-col gap-1 text-sm">
+                    <span className="text-slate-500">Кто ходит первым</span>
+                    <select value={firstPlayer} onChange={event => setFirstPlayer(event.target.value as FirstPlayer)}
+                        className="rounded-md border bg-white px-3 py-2">
+                        <option value="RANDOM">Случайно</option>
+                        <option value="BLACK">Чёрные</option>
+                        <option value="RED">Красные</option>
+                    </select>
+                </label>}
 
                 {mode === 'BOT' && (
                     <BotDifficultySelect value={difficulty} onChange={setDifficulty} disabled={creating} />

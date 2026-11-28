@@ -87,7 +87,8 @@ const GameContent = ({ game }: { game: Game }) => {
     }
 
     return (<div className="mx-auto flex max-w-6xl flex-col items-start gap-6 lg:flex-row">
-        <div className="flex w-full min-w-0 flex-1 items-start justify-center lg:w-auto">
+        <div className="flex w-full min-w-0 flex-1 flex-col items-center gap-3 lg:w-auto">
+            <GameStatisticsCard game={replay.board} />
             <Board
                 game={replay.board}
                 disabled={!isMyTurn || seconds === 0}
@@ -126,8 +127,6 @@ const GameContent = ({ game }: { game: Game }) => {
             </div>}
 
             {status !== 'WAITING' && <GameStep game={game} isMyTurn={isMyTurn} myColor={myColor} />}
-
-            {status !== 'WAITING' && <GameStatisticsCard game={replay.board} />}
 
             {status === 'FINISHED' && participant && (
                 game.replayEnabled && game.turnNumber > 0

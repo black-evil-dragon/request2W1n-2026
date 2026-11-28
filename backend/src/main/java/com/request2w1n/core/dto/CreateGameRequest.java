@@ -2,6 +2,7 @@ package com.request2w1n.core.dto;
 
 import com.request2w1n.core.models.enums.BotDifficulty;
 import com.request2w1n.core.models.enums.GameMode;
+import com.request2w1n.core.models.enums.FirstPlayer;
 import com.request2w1n.core.models.enums.TurnTime;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -20,6 +21,8 @@ public record CreateGameRequest(
     @NotNull(message = "Режим игры обязателен")
     GameMode mode,
     BotDifficulty botDifficulty,
-    TurnTime turnTime
+    TurnTime turnTime,
+    @Min(0) @Max(10) Integer bonusPointsCount,
+    FirstPlayer firstPlayer
 ) {
 }
