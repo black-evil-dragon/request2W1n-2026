@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: ${GAME_TEST_DB_URL:jdbc:postgresql://localhost:5432/request2w1n_game_test}
+    username: ${GAME_TEST_DB_USER:postgres}
+    password: ${GAME_TEST_DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+app:
+  security:
+    cookie:
+      secure: false
+      same-site: Lax
+jwt:
+  secret: game-test-only-key-at-least-32-characters
+logging:
+  level:
+    root: WARN

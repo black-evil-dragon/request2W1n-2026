@@ -1,0 +1,396 @@
+package com.request2w1n.core.services;
+
+import static com.request2w1n.core.models.enums.PlayerColor.*;
+import static com.request2w1n.core.services.GameFixtures.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.request2w1n.core.models.*;
+import com.request2w1n.core.models.BoardState.*;
+import com.request2w1n.core.models.enums.*;
+import com.request2w1n.core.repositories.GameRepository;
+
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import tools.jackson.databind.*;
+
+import java.net.URI;
+import java.net.http.*;
+import java.util.*;
+import java.util.concurrent.*;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("game-test")
+class GameApiIT {
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired GameRepository games;
+    @Autowired GameService service;
+    @LocalServerPort int port;
+    final HttpClient http = HttpClient.newHttpClient();
+
+    record Account(long id, String token) {}
+
+    record Response(int status, JsonNode body) {}
+
+    @BeforeEach
+    void clearOwnTestDatabase() {
+        jdbc.update("delete from games");
+        jdbc.update("delete from refresh_token");
+        jdbc.update("delete from users");
+    }
+
+    Response call(Account account, String method, String path, Object body) throws Exception {
+        var request =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                        .header("Content-Type", "application/json");
+        if (account != null) request.header("Authorization", "Bearer " + account.token());
+        request.method(
+                method,
+                body == null
+                        ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        var response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        return new Response(response.statusCode(), json.readTree(response.body()));
+    }
+
+    Account user(String name) throws Exception {
+        var response =
+                call(
+                        null,
+                        "POST",
+                        "/api/auth/signup",
+                        Map.of("email", name + "@example.test", "password", "StrongTest123!"));
+        assertEquals(200, response.status(), response.body().toString());
+        return new Account(
+                response.body().path("user").path("id").asLong(),
+                response.body().path("token").asString());
+    }
+
+    JsonNode create(Account owner, String mode, int size) throws Exception {
+        var response = call(owner, "POST", "/api/games", Map.of("mode", mode, "size", size));
+        assertEquals(200, response.status(), response.body().toString());
+        return response.body();
+    }
+
+    long id(JsonNode game) {
+        return game.path("id").asLong();
+    }
+
+    JsonNode get(Account who, long id) throws Exception {
+        var response = call(who, "GET", "/api/games/" + id, null);
+        assertEquals(200, response.status());
+        return response.body();
+    }
+
+    Game seeded(Account owner, List<Point> points, Wall... walls) throws Exception {
+        long id = id(create(owner, "LOCAL", 6));
+        var game = games.findById(id).orElseThrow();
+        game.setCurrentTurn(BLACK);
+        game.setBoardState(board(points, walls));
+        return games.saveAndFlush(game);
+    }
+
+    @Test
+    void listsAllStatusesAndModesAndCombinesFilters() throws Exception {
+        var a = user("a");
+        var b = user("b");
+        var waiting = create(a, "ONLINE", 4);
+        var active = create(b, "LOCAL", 10);
+        var closed = create(a, "ONLINE", 10);
+        assertEquals(200, call(a, "POST", "/api/games/" + id(closed) + "/finish", null).status());
+        var all = call(a, "GET", "/api/games", null);
+        assertEquals(200, all.status());
+        assertEquals(3, all.body().size());
+        assertTrue(all.body().get(0).has("status"));
+        assertTrue(all.body().get(0).has("blackPlayerId"));
+        var filtered =
+                call(a, "GET", "/api/games?status=WAITING&mode=ONLINE&size=4&mine=true", null);
+        assertEquals(1, filtered.body().size());
+        assertEquals(id(waiting), filtered.body().get(0).path("id").asLong());
+        assertEquals(
+                1, call(a, "GET", "/api/games?mode=LOCAL&playerId=" + b.id(), null).body().size());
+        assertEquals(1, call(a, "GET", "/api/games?status=FINISHED", null).body().size());
+        assertEquals(0, call(a, "GET", "/api/games?status=WAITING&mode=LOCAL", null).body().size());
+        assertEquals(200, call(a, "GET", "/api/games/" + id(active), null).status());
+    }
+
+    @Test
+    void participantFilterFindsCreatorInEitherSeatAndEmptyOtherSeat() throws Exception {
+        var a = user("a");
+        var response = create(a, "ONLINE", 4);
+        var game = games.findById(id(response)).orElseThrow();
+        var creator = game.getBlackPlayer() != null ? game.getBlackPlayer() : game.getRedPlayer();
+        game.setBlackPlayer(null);
+        game.setRedPlayer(creator);
+        games.saveAndFlush(game);
+        var found = call(a, "GET", "/api/games?playerId=" + a.id(), null);
+        assertEquals(1, found.body().size());
+        assertEquals(1, call(a, "GET", "/api/games?mine=true", null).body().size());
+    }
+
+    @Test
+    void paginationHasStableOrderingEvenWithSameTimestamp() throws Exception {
+        var a = user("a");
+        var first = create(a, "ONLINE", 4);
+        var second = create(a, "LOCAL", 4);
+        var third = create(a, "ONLINE", 4);
+        jdbc.update("update games set created_at='2026-11-28 00:00:00'");
+        var page0 = call(a, "GET", "/api/games?page=0&limit=1", null);
+        var page1 = call(a, "GET", "/api/games?page=1&limit=1", null);
+        assertEquals(id(third), page0.body().get(0).path("id").asLong());
+        assertEquals(id(second), page1.body().get(0).path("id").asLong());
+        assertEquals(0, call(a, "GET", "/api/games?page=99&limit=1", null).body().size());
+        assertNotEquals(id(first), page0.body().get(0).path("id").asLong());
+    }
+
+    @Test
+    void validatesFiltersAndRequiresExistingJwtAuthentication() throws Exception {
+        var a = user("a");
+        for (String query :
+                List.of(
+                        "limit=0",
+                        "limit=101",
+                        "page=-1",
+                        "size=3",
+                        "size=21",
+                        "playerId=0",
+                        "status=INVALID",
+                        "mode=INVALID",
+                        "mine=true&playerId=999999"))
+            assertEquals(400, call(a, "GET", "/api/games?" + query, null).status(), query);
+        assertEquals(401, call(null, "GET", "/api/games", null).status());
+    }
+
+    @Test
+    void waitingCanBeCancelledOnlyByCreatorAndDisappearsFromLobby() throws Exception {
+        var a = user("a");
+        var b = user("b");
+        long id = id(create(a, "ONLINE", 4));
+        var lobby = call(a, "GET", "/api/games/waiting", null).body().get(0);
+        assertEquals("WAITING", lobby.path("status").asString());
+        assertEquals(a.id(), lobby.path("creatorId").asLong());
+        assertTrue(lobby.path("blackPlayerId").isNull() || lobby.path("redPlayerId").isNull());
+        assertTrue(
+                lobby.path("blackPlayerId").asLong(0) == a.id()
+                        || lobby.path("redPlayerId").asLong(0) == a.id());
+        assertEquals(403, call(b, "POST", "/api/games/" + id + "/finish", null).status());
+        var finish = call(a, "POST", "/api/games/" + id + "/finish", null);
+        assertEquals(200, finish.status());
+        assertEquals("FINISHED", finish.body().path("status").asString());
+        assertTrue(finish.body().path("winner").isNull());
+        assertEquals(0, call(a, "GET", "/api/games/waiting", null).body().size());
+        assertEquals(200, call(a, "POST", "/api/games/" + id + "/finish", null).status());
+        assertEquals(400, call(b, "POST", "/api/games/" + id + "/join", null).status());
+        assertEquals(
+                400,
+                call(a, "POST", "/api/games/" + id + "/move", Map.of("x", 0, "y", 0)).status());
+    }
+
+    @Test
+    void localGameAndOnlineGameFinishUsingTheirExistingProtocols() throws Exception {
+        var a = user("a");
+        var b = user("b");
+        long local = id(create(a, "LOCAL", 4));
+        assertEquals(403, call(b, "POST", "/api/games/" + local + "/finish", null).status());
+        assertEquals(
+                "DRAW",
+                call(a, "POST", "/api/games/" + local + "/finish", null)
+                        .body()
+                        .path("winner")
+                        .asString());
+        long online = id(create(a, "ONLINE", 4));
+        call(b, "POST", "/api/games/" + online + "/join", null);
+        var offer = call(a, "POST", "/api/games/" + online + "/finish", null);
+        assertEquals("IN_PROGRESS", offer.body().path("status").asString());
+        assertEquals(
+                "FINISHED",
+                call(b, "POST", "/api/games/" + online + "/finish", null)
+                        .body()
+                        .path("status")
+                        .asString());
+    }
+
+    @Test
+    void rejectsMalformedMovesWithoutAdvancingVersionOrChangingBoard() throws Exception {
+        var a = user("a");
+        long id = id(create(a, "LOCAL", 4));
+        var initial = get(a, id);
+        long version = initial.path("version").asLong();
+        for (Object body :
+                List.of(
+                        Map.of("x", 1),
+                        Map.of("y", 1),
+                        Map.of("x", -1, "y", 0),
+                        Map.of("x", 5, "y", 0),
+                        Map.of(),
+                        Collections.singletonMap("boundary", Arrays.asList((Object) null))))
+            assertEquals(400, call(a, "POST", "/api/games/" + id + "/move", body).status());
+        var current = get(a, id);
+        assertEquals(version, current.path("version").asLong());
+        assertEquals(0, current.path("points").size());
+    }
+
+    @Test
+    void wallFromExistingUiPayloadWorksAndInvalidWallRollsBack() throws Exception {
+        var a = user("a");
+        var triangle = coords(0, 0, 1, 0, 0, 1);
+        var game = seeded(a, points(BLACK, triangle));
+        var result =
+                call(
+                        a,
+                        "POST",
+                        "/api/games/" + game.getId() + "/move",
+                        Map.of("x", 0, "y", 1, "boundary", triangle));
+        assertEquals(200, result.status(), result.body().toString());
+        assertEquals(.5, result.body().path("blackScore").asDouble());
+        assertEquals(3, result.body().path("points").size());
+        long version = result.body().path("version").asLong();
+        var invalid =
+                call(
+                        a,
+                        "POST",
+                        "/api/games/" + game.getId() + "/move",
+                        Map.of("x", 4, "y", 4, "boundary", triangle));
+        assertEquals(400, invalid.status());
+        assertEquals(version, get(a, game.getId()).path("version").asLong());
+        assertEquals(3, get(a, game.getId()).path("points").size());
+    }
+
+    @Test
+    void realJsonbCaptureRemovesRightWallsAndPersistsRecoloredPointsAndScore() throws Exception {
+        var a = user("a");
+        var outer = rectangle(0, 0, 3, 3);
+        var inner = coords(1, 1, 2, 1, 1, 2);
+        var external = coords(4, 4, 5, 4, 4, 5);
+        var game =
+                seeded(
+                        a,
+                        merge(points(BLACK, outer), points(RED, inner), points(RED, external)),
+                        new Wall(RED, inner),
+                        new Wall(RED, external));
+        var result =
+                call(a, "POST", "/api/games/" + game.getId() + "/move", Map.of("boundary", outer));
+        assertEquals(200, result.status(), result.body().toString());
+        var saved = get(a, game.getId());
+        assertEquals(9, saved.path("blackScore").asDouble());
+        assertEquals(.5, saved.path("redScore").asDouble());
+        assertEquals(2, saved.path("walls").size());
+        assertEquals(
+                PolygonGeometry.area(external),
+                games.findById(game.getId()).orElseThrow().getRedScore());
+    }
+
+    @Test
+    void crossingWallIsRejectedAtHttpBoundary() throws Exception {
+        var a = user("a");
+        var bow = coords(0, 0, 1, 1, 1, 0, 0, 1);
+        var game = seeded(a, points(BLACK, bow));
+        assertEquals(
+                400,
+                call(a, "POST", "/api/games/" + game.getId() + "/move", Map.of("boundary", bow))
+                        .status());
+        assertEquals(0, get(a, game.getId()).path("walls").size());
+    }
+
+    @Test
+    void missingGameIs404AndOutsiderCannotMoveLocalGame() throws Exception {
+        var a = user("a");
+        var b = user("b");
+        long id = id(create(a, "LOCAL", 4));
+        assertEquals(404, call(a, "GET", "/api/games/999999999", null).status());
+        assertEquals(404, call(a, "POST", "/api/games/999999999/join", null).status());
+        assertEquals(
+                403,
+                call(b, "POST", "/api/games/" + id + "/move", Map.of("x", 0, "y", 0)).status());
+    }
+
+    @Test
+    void concurrentJoinsDoNotOverwriteOneAnother() throws Exception {
+        var a = user("a");
+        var b = user("b");
+        var c = user("c");
+        long id = id(create(a, "ONLINE", 4));
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var one = pool.submit(() -> call(b, "POST", "/api/games/" + id + "/join", null));
+            var two = pool.submit(() -> call(c, "POST", "/api/games/" + id + "/join", null));
+            var statuses =
+                    List.of(
+                            one.get(15, TimeUnit.SECONDS).status(),
+                            two.get(15, TimeUnit.SECONDS).status());
+            assertEquals(1, statuses.stream().filter(code -> code == 200).count());
+            assertTrue(
+                    statuses.stream().allMatch(code -> code == 200 || code == 400 || code == 409));
+        }
+        var saved = get(a, id);
+        Set<Long> players =
+                Set.of(saved.path("blackPlayerId").asLong(), saved.path("redPlayerId").asLong());
+        assertTrue(players.contains(a.id()));
+        assertEquals(
+                1,
+                players.stream().filter(idValue -> idValue == b.id() || idValue == c.id()).count());
+    }
+
+    @Test
+    void concurrentMovesWithSameVersionOnlyApplyOnce() throws Exception {
+        var a = user("a");
+        var initial = create(a, "LOCAL", 4);
+        long id = id(initial), version = initial.path("version").asLong();
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var one =
+                    pool.submit(
+                            () ->
+                                    call(
+                                            a,
+                                            "POST",
+                                            "/api/games/" + id + "/move",
+                                            Map.of("x", 0, "y", 0, "version", version)));
+            var two =
+                    pool.submit(
+                            () ->
+                                    call(
+                                            a,
+                                            "POST",
+                                            "/api/games/" + id + "/move",
+                                            Map.of("x", 1, "y", 0, "version", version)));
+            Set<Integer> statuses =
+                    Set.of(
+                            one.get(15, TimeUnit.SECONDS).status(),
+                            two.get(15, TimeUnit.SECONDS).status());
+            assertEquals(Set.of(200, 409), statuses);
+        }
+        var saved = get(a, id);
+        assertEquals(1, saved.path("points").size());
+        assertTrue(saved.path("version").asLong() > version);
+    }
+
+    @Test
+    void waitingCancellationRacingWithJoinKeepsConsistentState() throws Exception {
+        var a = user("a");
+        var b = user("b");
+        long id = id(create(a, "ONLINE", 4));
+        Response joined;
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var join = pool.submit(() -> call(b, "POST", "/api/games/" + id + "/join", null));
+            var finish = pool.submit(() -> call(a, "POST", "/api/games/" + id + "/finish", null));
+            joined = join.get(15, TimeUnit.SECONDS);
+            assertEquals(200, finish.get(15, TimeUnit.SECONDS).status());
+        }
+        var saved = get(a, id);
+        if (joined.status() == 200) {
+            assertEquals("IN_PROGRESS", saved.path("status").asString());
+            assertFalse(saved.path("blackPlayerId").isNull());
+            assertFalse(saved.path("redPlayerId").isNull());
+            assertFalse(saved.path("finishOfferedBy").isNull());
+        } else {
+            assertEquals("FINISHED", saved.path("status").asString());
+            assertTrue(saved.path("winner").isNull());
+            assertTrue(saved.path("blackPlayerId").isNull() || saved.path("redPlayerId").isNull());
+        }
+    }
+}

@@ -1,15 +1,17 @@
-import { ROLES } from "@entities/user/model/types";
-import { ProtectedRoute } from "@features/auth-guard/ui/ProtectedRoute";
-import { ForbiddenPage } from "@pages/forbidden/ui/ForbiddenPage";
-import { GamePage } from "@pages/game/ui/GamePage";
-import { LeaderboardPage } from "@pages/leaderboard/ui/LeaderboardPage";
-import { LobbyPage } from "@pages/lobby/ui/LobbyPage";
-import { LoginPage } from "@pages/login/ui/LoginPage";
-import { ManagerPage } from "@pages/manager/ui/ManagerPage";
-import { ProfilePage } from "@pages/profile/ui/ProfilePage";
-import { ROUTES } from "@shared/config";
-import { AppLayout } from "@widgets/app-layout/ui/AppLayout";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+
+import { AppLayout } from "@widgets/app-layout";
+
+import { ForbiddenPage } from "@pages/forbidden";
+import { GamePage } from "@pages/game";
+import { LeaderboardPage } from "@pages/leaderboard";
+import { LobbyPage } from "@pages/lobby";
+import { LoginPage } from "@pages/login";
+import { ProfilePage } from "@pages/profile";
+
+import { ROUTES } from "@shared/config";
+
+
 
 export function Router() {
     return (
@@ -29,8 +31,6 @@ export function Router() {
 
 
                 </Route>
-
-
 
                 <Route path="*" element={<Navigate to={ROUTES.PROFILE} replace />} />
             </Routes>
