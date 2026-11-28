@@ -6,7 +6,7 @@ export const selectGetMeState = (state: RootState) =>
     userApi.endpoints.getMe.select()(state)
 
 export const selectCurrentUser = (state: RootState): User | null =>
-    selectGetMeState(state).data ?? null
+    selectGetMeState(state).data?.user ?? null
 
 export const selectIsAuthenticated = (state: RootState): boolean =>
     !!selectGetMeState(state).data

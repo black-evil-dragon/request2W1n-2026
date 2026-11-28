@@ -1,12 +1,16 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { apiBaseQuery } from "./query";
 
 
 export const API = createApi({
     reducerPath: "api",
-    baseQuery: fetchBaseQuery({ baseUrl: "/" }),
+    baseQuery: apiBaseQuery,
 
     tagTypes: [
-        'User'
+        'User',
+        'Game',
+        'GameList',
+        'Leaderboard'
     ],
 
     endpoints: (_builder) => ({})

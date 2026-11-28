@@ -1,6 +1,9 @@
 import { ROLES } from "@entities/user/model/types";
 import { ProtectedRoute } from "@features/auth-guard/ui/ProtectedRoute";
 import { ForbiddenPage } from "@pages/forbidden/ui/ForbiddenPage";
+import { GamePage } from "@pages/game/ui/GamePage";
+import { LeaderboardPage } from "@pages/leaderboard/ui/LeaderboardPage";
+import { LobbyPage } from "@pages/lobby/ui/LobbyPage";
 import { LoginPage } from "@pages/login/ui/LoginPage";
 import { ManagerPage } from "@pages/manager/ui/ManagerPage";
 import { ProfilePage } from "@pages/profile/ui/ProfilePage";
@@ -14,17 +17,20 @@ export function Router() {
             <Routes>
                 <Route path={ROUTES.LOGIN} element={<LoginPage />} />
 
-                <Route element={<ProtectedRoute />}>
-                    <Route element={<AppLayout />}>
-                        <Route index element={<Navigate to={ROUTES.PROFILE} replace />} />
-                        <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
-                        <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
+                <Route element={<AppLayout />}>
+                    <Route index element={<Navigate to={ROUTES.PROFILE} replace />} />
+                    <Route path={ROUTES.PROFILE} element={<ProfilePage />} />
 
-                        <Route element={<ProtectedRoute roles={[ROLES.ADMIN, ROLES.MANAGER]} />}>
-                            <Route path={ROUTES.MANAGER} element={<ManagerPage />} />
-                        </Route>
-                    </Route>
+                    <Route path={ROUTES.GAME} element={<GamePage />} />
+                    <Route path={ROUTES.LOBBY} element={<LobbyPage />} />
+                    <Route path={ROUTES.LEADERBOARD} element={<LeaderboardPage />} />
+
+                    <Route path={ROUTES.FORBIDDEN} element={<ForbiddenPage />} />
+
+
                 </Route>
+
+
 
                 <Route path="*" element={<Navigate to={ROUTES.PROFILE} replace />} />
             </Routes>
