@@ -1,0 +1,36 @@
+opencollection: 1.0.0
+
+info:
+  name: auth-game
+config:
+  proxy:
+    inherit: true
+    config:
+      protocol: http
+      hostname: ""
+      port: ""
+      auth:
+        username: ""
+        password: ""
+      bypassProxy: ""
+
+request:
+  scripts:
+    - type: tests
+      code: |-
+        test("Статус ответа не должен быть 500", function() {
+          expect(res.getStatus()).to.not.equal(500);
+        });
+bundled: false
+extensions:
+  bruno:
+    ignore:
+      - node_modules
+      - .git
+    openapi:
+      - sourceUrl: http://localhost:8080/v3/api-docs
+        groupBy: tags
+        lastSyncDate: 2026-08-31T15:46:45.112Z
+        specHash: d0e2392ab3be7f30cd573a1ec32265f0
+        autoCheck: false
+        autoCheckInterval: 5

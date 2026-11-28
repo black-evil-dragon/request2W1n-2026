@@ -83,6 +83,14 @@ public class GlobalExceptionHandler {
             .body(new ErrorResponse("BAD_REQUEST", "Некорректный запрос"));
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleIllegalState(IllegalStateException ex) {
+        String message = ex.getMessage() != null ? ex.getMessage() : "Некорректное действие";
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(new ErrorResponse("BAD_REQUEST", message));
+    }
+
     // * ======================== Авторизация и доступ ========================
 
     @ExceptionHandler(BadCredentialsException.class)

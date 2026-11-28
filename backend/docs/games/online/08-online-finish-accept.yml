@@ -1,0 +1,23 @@
+info:
+  name: 08 - Online Finish Accept (Player 2)
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{base_url}}/api/games/{{onlineGameId}}/finish"
+  auth:
+    type: bearer
+    token: "{{access_token_p2}}"
+
+runtime:
+  variables:
+    - name: onlineGameId
+      value: "4"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

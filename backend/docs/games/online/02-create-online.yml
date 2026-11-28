@@ -1,0 +1,35 @@
+info:
+  name: 02 - Create Online Game (Player 1)
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{base_url}}/api/games"
+  body:
+    type: json
+    data: |-
+      {
+        "size": 6,
+        "mode": "ONLINE"
+      }
+  auth:
+    type: bearer
+    token: "{{access_token}}"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const data = typeof res.body === 'string' ? JSON.parse(res.body) : res.body;
+        if (res.status === 201 && data && data.id) {
+          bru.setGlobalEnvVar("onlineGameId", String(data.id));
+          bru.setGlobalEnvVar("p1Id", String(data.blackPlayerId || data.redPlayerId));
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

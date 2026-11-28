@@ -7,7 +7,7 @@ import com.request2w1n.core.exception.ApiException;
 import com.request2w1n.core.mappers.UserMapper;
 import com.request2w1n.core.models.User;
 import com.request2w1n.core.models.enums.RoleType;
-import com.request2w1n.core.repositorues.UserRepository;
+import com.request2w1n.core.repositories.UserRepository;
 import com.request2w1n.core.security.PasswordService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -81,5 +81,11 @@ public class UserService{
     @Transactional(readOnly = true)
     public boolean existsByEmail(String email) {
         return userRepository.existsByEmail(email);
+    }
+
+    @Transactional(readOnly = true)
+    public User getUser(Long userId) {
+        return userRepository.findById(userId)
+            .orElseThrow(() -> new IllegalStateException("Пользователь не найден: " + userId));
     }
 }

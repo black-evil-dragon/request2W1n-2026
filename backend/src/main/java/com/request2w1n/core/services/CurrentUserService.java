@@ -5,7 +5,7 @@ import com.request2w1n.core.dto.UserItemDto;
 import com.request2w1n.core.exception.ApiException;
 import com.request2w1n.core.mappers.UserMapper;
 import com.request2w1n.core.models.User;
-import com.request2w1n.core.repositorues.UserRepository;
+import com.request2w1n.core.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

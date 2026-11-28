@@ -1,0 +1,20 @@
+info:
+  name: Sign-Out
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url}}/auth/signout"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: bru.setGlobalEnvVar("access_token", "");
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

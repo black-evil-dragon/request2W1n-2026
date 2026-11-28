@@ -1,0 +1,32 @@
+info:
+  name: 01 - Sign-in Player 2
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/api/auth/signin"
+  body:
+    type: json
+    data: |-
+      {
+        "email": "player2@test.ru",
+        "password": "password123"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const data = typeof res.body === 'string' ? JSON.parse(res.body) : res.body;
+        const token = data?.accessToken || data?.token;
+        if (token) {
+          bru.setGlobalEnvVar("access_token_p2", token);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

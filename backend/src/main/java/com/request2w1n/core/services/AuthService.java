@@ -8,7 +8,7 @@ import com.request2w1n.core.exception.ApiException;
 import com.request2w1n.core.models.RefreshToken;
 import com.request2w1n.core.models.User;
 import com.request2w1n.core.models.enums.RoleType;
-import com.request2w1n.core.repositorues.UserRepository;
+import com.request2w1n.core.repositories.UserRepository;
 import com.request2w1n.core.security.PasswordService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;

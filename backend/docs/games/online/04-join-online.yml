@@ -1,0 +1,36 @@
+info:
+  name: 04 - Join Online Game (Player 2)
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{base_url}}/api/games/{{onlineGameId}}/join"
+  auth:
+    type: bearer
+    token: "{{access_token_p2}}"
+
+runtime:
+  variables:
+    - name: onlineGameId
+      value: "6"
+  scripts:
+    - type: after-response
+      code: |-
+        const data = typeof res.body === 'string' ? JSON.parse(res.body) : res.body;
+        const p1Id = bru.getGlobalEnvVar("p1Id");
+        const p1Token = bru.getGlobalEnvVar("access_token");
+        const p2Token = bru.getGlobalEnvVar("access_token_p2");
+        if (data && data.currentTurn) {
+          const firstMoverId = data.currentTurn === "BLACK" ? String(data.blackPlayerId) : String(data.redPlayerId);
+          const isP1First = firstMoverId === p1Id;
+          bru.setGlobalEnvVar("turn1_token", isP1First ? p1Token : p2Token);
+          bru.setGlobalEnvVar("turn2_token", isP1First ? p2Token : p1Token);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

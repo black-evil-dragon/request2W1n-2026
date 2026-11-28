@@ -1,0 +1,30 @@
+info:
+  name: 05 - Online Move 1 (First Mover)
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{base_url}}/api/games/{{onlineGameId}}/move"
+  body:
+    type: json
+    data: |-
+      {
+        "x": 2,
+        "y": 2
+      }
+  auth:
+    type: bearer
+    token: "{{turn1_token}}"
+
+runtime:
+  variables:
+    - name: onlineGameId
+      value: "4"
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

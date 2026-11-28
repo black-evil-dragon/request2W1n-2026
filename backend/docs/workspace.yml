@@ -1,0 +1,16 @@
+opencollection: 1.0.0
+info:
+  name: "Dots Game - REST Documentation"
+  type: workspace
+
+collections:
+  - name: "auth"
+    path: "auth"
+  - name: "users"
+    path: "users"
+  - name: "games"
+    path: "games"
+
+specs:
+
+docs: ''
