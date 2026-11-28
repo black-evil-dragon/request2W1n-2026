@@ -27,9 +27,6 @@ public record MoveRequest(
         @Size(max = 442) List<@NotNull @Valid Coordinate> boundary,
         @PositiveOrZero Long version
 ) {
-    public MoveRequest(Integer x, Integer y, List<Coordinate> boundary) {
-        this(x, y, boundary, null);
-    }
 
     public record Coordinate(@Min(0) @Max(20) int x, @Min(0) @Max(20) int y) {
     }

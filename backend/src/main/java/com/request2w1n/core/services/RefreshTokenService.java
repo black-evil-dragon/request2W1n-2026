@@ -109,21 +109,6 @@ public class RefreshTokenService {
         );
     }
 
-
-    // * ======================== DELETE ========================
-    @Transactional
-    public void delete(String refreshToken) {
-        if (refreshToken != null && !refreshToken.isEmpty()) {
-            repository.deleteByTokenHash(hashToken(refreshToken));
-        }
-    }
-
-
-    @Transactional
-    public void revokeAllRefreshTokens(Long userId) {
-        repository.deleteAllByUserId(userId);
-    }
-
     @Transactional
     public void revokeAllRefreshTokens(String token) {
         RefreshToken RefreshToken = findByToken(token);

@@ -28,20 +28,4 @@ public interface BaseRepository<T, ID> extends JpaRepository<T, ID>, JpaSpecific
     default T findByIdOrThrow(ID id, Function<String, ? extends RuntimeException> exceptionFactory) {
         return findById(id).orElseThrow(() -> exceptionFactory.apply(String.valueOf(id)));
     }
-
-    /**
-     * Извлекает значение из Optional или выбрасывает исключение, инициализированное ID сущности.
-     * Подходит для обработки результатов кастомных методов поиска.
-     */
-    default <R> R wrapOptionalOrThrow(Optional<R> optional, ID id, Function<String, ? extends RuntimeException> exceptionFactory) {
-        return optional.orElseThrow(() -> exceptionFactory.apply(String.valueOf(id)));
-    }
-
-    /**
-     * Извлекает значение из Optional или выбрасывает исключение, инициализированное строковым аргументом.
-     * Подходит, когда вместо ID нужно передать другое поле (например, email, slug или username).
-     */
-    default <R> R wrapOptionalOrThrow(Optional<R> optional, String arg, Function<String, ? extends RuntimeException> exceptionFactory) {
-        return optional.orElseThrow(() -> exceptionFactory.apply(arg));
-    }
 }

@@ -2,7 +2,6 @@ package com.request2w1n.core.mappers;
 
 import com.request2w1n.core.dto.UserCreateDto;
 import com.request2w1n.core.dto.UserItemDto;
-import com.request2w1n.core.dto.UserMinDto;
 import com.request2w1n.core.models.User;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -19,7 +18,7 @@ import org.mapstruct.ReportingPolicy;
 )
 public interface UserMapper extends
     CreatableMapper<User, UserCreateDto>,
-    DataMapper<User, UserItemDto, UserItemDto, UserMinDto> {
+    DataMapper<User, UserItemDto> {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "password", ignore = true)
@@ -31,10 +30,4 @@ public interface UserMapper extends
 
     @Override
     UserItemDto toItemDto(User entity);
-
-    @Override
-    UserItemDto toDetailDto(User entity);
-
-    @Override
-    UserMinDto toMinDto(User entity);
 }

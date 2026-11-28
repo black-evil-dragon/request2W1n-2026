@@ -16,10 +16,6 @@ public record BoardState(
     List<Wall> walls
 ) {
 
-    public BoardState() {
-        this(List.of(), List.of());
-    }
-
     public static BoardState empty() {
         return new BoardState(List.of(), List.of());
     }
@@ -28,12 +24,6 @@ public record BoardState(
         List<Point> next = new ArrayList<>(points);
         next.add(point);
         return new BoardState(List.copyOf(next), walls);
-    }
-
-    public BoardState withWall(Wall wall) {
-        List<Wall> next = new ArrayList<>(walls);
-        next.add(wall);
-        return new BoardState(points, List.copyOf(next));
     }
 
     /**

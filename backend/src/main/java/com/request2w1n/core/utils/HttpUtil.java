@@ -126,16 +126,6 @@ public class HttpUtil {
         return null;
     }
 
-    public static String getAccessTokenOrException(HttpServletRequest request) {
-        String accessToken = HttpUtil.getHeaderAccessToken(request.getHeader(HttpHeaders.AUTHORIZATION));
-
-        if (accessToken == null) {
-            throw ApiException.unauthorized("Токен не предоставлен");
-        }
-
-        return accessToken;
-    }
-
     public static String getAccessToken(HttpServletRequest request) {
         return HttpUtil.getHeaderAccessToken(request.getHeader(HttpHeaders.AUTHORIZATION));
     }

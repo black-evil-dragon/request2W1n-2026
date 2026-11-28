@@ -70,8 +70,4 @@ public class RefreshToken {
         this.createdAt = now;
         this.expiresAt = now.plus(AuthConstants.REFRESH_TOKEN_EXPIRATION);
     }
-
-    public boolean isExpired() {
-        return Instant.now().isAfter(this.expiresAt);
-    }
 }

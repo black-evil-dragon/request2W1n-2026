@@ -78,12 +78,4 @@ public class JWTUtil {
     public String getRoleFromToken(String token) {
         return extractAllClaims(token).get("role", String.class);
     }
-
-    public String getIpFromToken(String token) {
-        return extractAllClaims(token).get("ip", String.class);
-    }
-
-    public boolean isExpired(String token) {
-        return extractAllClaims(token).getExpiration().before(new Date());
-    }
 }

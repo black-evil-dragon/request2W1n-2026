@@ -63,11 +63,6 @@ public class AuthService {
     }
 
 
-    public TokenPair createTokens(User user, String userIp, RoleType role) {
-        return tokenService.create(user, userIp, role);
-    }
-
-
     public TokenPair rotateTokens(String oldRefreshToken, String userIp) {
         return tokenService.update(oldRefreshToken, userIp);
     }

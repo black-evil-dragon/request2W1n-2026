@@ -78,32 +78,4 @@ public final class PolygonGeometry {
         }
         return Math.abs(twiceArea) / 2.0;
     }
-
-    public static boolean sameBoundary(List<Coords> first, List<Coords> second) {
-        List<Coords> other = normalize(second);
-        if (first.size() != other.size()) return false;
-        int start = other.indexOf(first.getFirst());
-        if (start < 0) return false;
-        boolean forward = true, backward = true;
-        for (int i = 0; i < first.size(); i++) {
-            forward &= first.get(i).equals(other.get((start + i) % other.size()));
-            backward &= first.get(i).equals(other.get(Math.floorMod(start - i, other.size())));
-        }
-        return forward || backward;
-    }
-
-    /** Касание вершиной или общей стороной не поглощает соседнюю территорию. */
-    public static boolean enclosed(List<Coords> inner, List<Coords> outer) {
-        boolean hasInterior = false;
-        for (int i = 0; i < inner.size(); i++) {
-            Coords a = inner.get(i), b = inner.get((i + 1) % inner.size());
-            double[][] samples = {{a.x(), a.y()}, {(a.x() + b.x()) / 2.0, (a.y() + b.y()) / 2.0}};
-            for (double[] point : samples) {
-                boolean inside = strictlyInside(point[0], point[1], outer);
-                if (!inside && !onBoundary(point[0], point[1], outer)) return false;
-                hasInterior |= inside;
-            }
-        }
-        return hasInterior;
-    }
 }

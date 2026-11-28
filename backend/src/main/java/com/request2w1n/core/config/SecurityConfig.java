@@ -36,8 +36,6 @@ public class SecurityConfig {
 
     private final RestAuthErrorHandler restAuthErrorHandler;
 
-    private final CurrentUserArgumentResolver currentUserArgumentResolver;
-
     private final HandlerExceptionResolver handlerExceptionResolver;
 
     @Value("${app.cors.allowed-origins:http://localhost:3000}")

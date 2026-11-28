@@ -20,21 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class CurrentUserService {
 
     private final UserRepository userRepository;
-    private final UserMapper userMapper;
 
     public User getById(Long id) {
         return userRepository.findByIdOrThrow(
             id,
             userId -> ApiException.notFound("Пользователь не найден с id: " + userId)
         );
-    }
-
-    public UserItemDto getItemById(Long id) {
-        return userMapper.toItemDto(getById(id));
-    }
-
-    public User getByEmail(String email) {
-        return userRepository.findByEmail(email)
-            .orElseThrow(() -> ApiException.notFound("Пользователь не найден с email: " + email));
     }
 }

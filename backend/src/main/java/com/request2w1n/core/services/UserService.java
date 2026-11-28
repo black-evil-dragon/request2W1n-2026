@@ -38,10 +38,6 @@ public class UserService{
         this.passwordService = passwordService;
     }
 
-    public UserItemDto toResponseDto(User entity) {
-        return userMapper.toItemDto(entity);
-    }
-
     // * ======================== CREATE ========================
 
     /**
@@ -65,27 +61,5 @@ public class UserService{
         user.setRole(RoleType.USER);
 
         return userRepository.save(user);
-    }
-
-    // * ======================== READ ========================
-
-    @Transactional(readOnly = true)
-    public User findByEmail(String email) {
-        return userRepository.wrapOptionalOrThrow(
-            userRepository.findByEmail(email),
-            email,
-            arg -> ApiException.notFound("Пользователь не найден с email: " + arg)
-        );
-    }
-
-    @Transactional(readOnly = true)
-    public boolean existsByEmail(String email) {
-        return userRepository.existsByEmail(email);
-    }
-
-    @Transactional(readOnly = true)
-    public User getUser(Long userId) {
-        return userRepository.findById(userId)
-            .orElseThrow(() -> new IllegalStateException("Пользователь не найден: " + userId));
     }
 }

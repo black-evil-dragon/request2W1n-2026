@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
  * Ошибка, которой соответствует конкретный HTTP-статус (401/403/404 и т.д.).
  * Отдельные классы под каждую бизнес-ошибку не нужны: сервисы бросают
  * {@code new ApiException(...)} или фабрики ниже, а {@link GlobalExceptionHandler}
- * единообразно превращает это в {@link com.example.api.core.dto.ErrorResponse}.
+ * единообразно превращает это в {@link com.request2w1n.core.dto.ErrorResponse}.
  */
 public class ApiException extends RuntimeException {
 

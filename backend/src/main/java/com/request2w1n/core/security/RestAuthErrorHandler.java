@@ -22,7 +22,6 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class RestAuthErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
-    // * Jackson 3 (tools.jackson) — в Spring Boot 4 это основной JSON-маппер
     private final ObjectMapper objectMapper;
 
     @Override
